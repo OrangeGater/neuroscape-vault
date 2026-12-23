@@ -131,6 +131,7 @@ h2 { margin: 0; font: 600 15px/1.2 var(--f-display); text-transform: uppercase; 
 .tile-src { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 .tile-src.out { color: var(--down); }
 .tile-src.swap { color: var(--yellow); }
+.tile-src.est { color: #8fb7ff; }
 .quick-add { position: absolute; right: 10px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--yellow); background: none; color: var(--yellow); display: grid; place-items: center; cursor: pointer; transition: background .12s, color .12s; }
 .quick-add:hover { background: var(--yellow); color: #000; }
 .quick-add svg { width: 16px; height: 16px; }
@@ -278,7 +279,7 @@ const ICON = {
 };
 
 const S = {
-  catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null,
+  catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null, promoPoints: {}, promoChecked: null,
   route: "portfolio", q: "",
   browse: { set: "GEN", variant: "all", own: "all", rarity: "all", sort: "num", shown: PAGE },
   coll: { sort: "value", dir: -1, view: (() => { try { return localStorage.getItem("nsv-cview") || "grid"; } catch { return "grid"; } })() },
@@ -297,7 +298,10 @@ const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); re
 // (If RAM Channel doesn't list it either, keep Elderwood's sold-out price.) Not sold at Elderwood = no price.
 const isPrice = v => typeof v === "number" && v > 0;
 function priceInfo(id) {
-  const p = S.prices[id]; if (!p || !isPrice(p.elder)) return null;
+  const p = S.prices[id]; if (!p) return null;
+  // Promos: estimate = median of RAM Channel's price and other sites' prices (data/promo-estimates.json)
+  if (isPrice(p.est)) return { price: p.est, src: `estimate from ${p.estN} price${p.estN === 1 ? "" : "s"} (RAM Channel + eBay)`, label: `Estimated · ${p.estN} source${p.estN === 1 ? "" : "s"}`, cls: "est" };
+  if (!isPrice(p.elder)) return null;
   if (p.elderAvail !== false) return { price: p.elder, src: "Elderwood", label: "Elderwood", cls: "" };
   if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (Elderwood sold out)", label: "RAM Channel · Elderwood sold out", cls: "swap" };
   return { price: p.elder, src: "Elderwood (sold out, not at RAM Channel)", label: "Elderwood · sold out", cls: "out" };
@@ -361,6 +365,9 @@ function loadPrices() {
     S.prices = p.cards; S.priceUpdated = p.updated || null;
     $("#price-date").textContent = p.updated ? `Prices updated ${p.updated.slice(0, 10)}` : "Prices: not loaded yet";
     softRender();
+  }).catch(() => {});
+  fetch("data/promo-estimates.json" + bust).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.cards) { S.promoPoints = j.cards; S.promoChecked = j.checked || null; if (S.detail) renderDetail(true); }
   }).catch(() => {});
   fetch("data/price-history.json" + bust).then(r => r.ok ? r.json() : null).then(h => {
     if (h) { S.priceHistory = h; if (S.detail) renderDetail(true); }
@@ -717,7 +724,7 @@ function renderDetail(refresh) {
     <section>
       <div class="section-title"><h2>Price</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", p.elderAvail === false ? "Sold out, so RAM Channel's price is used" : "Price used on this site", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
+        ${c.set === "PRM" ? promoRows(c, p, ramLinks, storeRow) : elderLinks.length || p.elder != null ? storeRow("Elderwood", p.elderAvail === false ? "Sold out, so RAM Channel's price is used" : "Price used on this site", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
         ${priceInfo(c.id)?.cls === "swap" ? storeRow("RAM Channel", "Price used while Elderwood is sold out", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
       </div>
     </section>
@@ -728,6 +735,15 @@ function renderDetail(refresh) {
     </section>` : ""}
   </aside>`;
   if (!refresh) $(".drawer [data-close]", root)?.focus();
+}
+// Promo price panel: the estimate, then every data point behind it.
+function promoRows(c, p, ramLinks, storeRow) {
+  const pts = (S.promoPoints[c.id] || []).filter(x => isPrice(x.price));
+  const kind = k => k === "ended" ? "ended listing" : k === "sold" ? "sold" : "asking price";
+  const safeUrl = u => /^https:\/\//.test(u || "") ? u : null;
+  return `${isPrice(p.est) ? `<div class="store" style="border-color:#8fb7ff55"><div style="min-width:0"><div class="store-name">Estimated price</div><div class="store-sub">Median of ${p.estN} price${p.estN === 1 ? "" : "s"} below</div></div><span class="money">${money(p.est)}</span><span></span></div>` : `<p class="chart-note">No price found for this promo yet.</p>`}
+    ${isPrice(p.ram) ? storeRow("RAM Channel", "Store price, updated daily", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
+    ${pts.map(x => storeRow(esc(x.src), `${esc(kind(x.kind))}${x.note ? " · " + esc(x.note) : ""}${S.promoChecked ? " · checked " + esc(S.promoChecked) : ""}`, x.price, safeUrl(x.url))).join("")}`;
 }
 // Market-price history for one card, from data/price-history.json ({id: [[date, price], ...]}).
 function priceSpark(id) {

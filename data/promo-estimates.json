@@ -1,0 +1,28 @@
+{
+  "about": "Extra price points for promo cards, which Elderwood doesn't sell. Each promo's estimate = median of these points plus RAM Channel's current price (added daily by scripts/update_prices.py). eBay points are single-card ASKING prices (or an ended listing), read from search results; lots are excluded. Edit this file to add or update points.",
+  "checked": "2026-12-23",
+  "cards": {
+    "PRM-S1-003": [
+      { "src": "eBay", "kind": "asking", "price": 35.00, "url": "https://www.ebay.com/itm/127867094936", "note": "Kickstarter promo, full art foil" }
+    ],
+    "PRM-S1-004": [
+      { "src": "eBay", "kind": "asking", "price": 40.00, "url": "https://www.ebay.com/itm/128066243398", "note": "Near mint or better" },
+      { "src": "eBay", "kind": "asking", "price": 40.00, "url": "https://www.ebay.com/itm/127969466575", "note": "Holo, LGS kit" },
+      { "src": "eBay", "kind": "ended", "price": 45.00, "url": "https://www.ebay.com/itm/127901631461", "note": "Holo, LGS kit (ended listing)" }
+    ],
+    "PRM-S1-005": [
+      { "src": "eBay", "kind": "asking", "price": 45.00, "url": "https://www.ebay.com/itm/128066247433", "note": "OP promo 005, holo foil" }
+    ],
+    "PRM-S1-006": [
+      { "src": "eBay", "kind": "asking", "price": 32.00, "url": "https://www.ebay.com/itm/127867093066", "note": "OP promo 006, holo foil, sealed" },
+      { "src": "eBay", "kind": "asking", "price": 49.99, "url": "https://www.ebay.com/itm/227338503801", "note": "OP promo 006, holo foil, sealed" }
+    ],
+    "PRM-S1-007": [
+      { "src": "eBay", "kind": "ended", "price": 25.00, "url": "https://www.ebay.com/itm/127969474418", "note": "Jingle B.O.B 007 (ended listing)" }
+    ],
+    "PRM-S1-008": [],
+    "PRM-S1-009": [],
+    "PRM-S2-005": [],
+    "PRM-S2-006": []
+  }
+}

@@ -111,11 +111,25 @@ def pick(handles, listing, kind="std"):
     return min(p for p, _ in found), False
 
 
+PROMO_EST = ROOT / "data" / "promo-estimates.json"
+
+
+def median(vals):
+    vals = sorted(vals)
+    n = len(vals)
+    if not n:
+        return None
+    return vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+
+
 def market_price(rec):
-    """Elderwood's price. If Elderwood is sold out, RAM Channel's price (when RAM lists the card).
+    """Promos: estimated price (median of RAM Channel + other sites).
+    Everything else: Elderwood's price. If Elderwood is sold out, RAM Channel's price (when RAM lists the card).
     Cards Elderwood doesn't sell get no price. Same rule as priceInfo() in index.html."""
     def ok(v):
         return isinstance(v, (int, float)) and v > 0
+    if ok(rec.get("est")):
+        return rec["est"]
     if not ok(rec.get("elder")):
         return None
     if rec.get("elderAvail") is False and ok(rec.get("ram")):
@@ -144,6 +158,7 @@ def main():
         return 0
 
     by_id = {c["id"]: c for c in catalog}
+    promo_points = json.loads(PROMO_EST.read_text(encoding="utf-8")).get("cards", {}) if PROMO_EST.exists() else {}
     cards = {}
     for c in catalog:
         prev = old_cards.get(c["id"], {})
@@ -161,6 +176,13 @@ def main():
             if price is not None:
                 rec[key] = price
                 rec[key + "Avail"] = avail
+        if c.get("set") == "PRM":
+            points = [p["price"] for p in promo_points.get(c["id"], []) if isinstance(p.get("price"), (int, float))]
+            if isinstance(rec.get("ram"), (int, float)) and rec["ram"] > 0:
+                points.append(rec["ram"])
+            if points:
+                rec["est"] = round(median(points), 2)
+                rec["estN"] = len(points)
         if rec:
             cards[c["id"]] = rec
 
