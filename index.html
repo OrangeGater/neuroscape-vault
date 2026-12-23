@@ -130,6 +130,7 @@ h2 { margin: 0; font: 600 15px/1.2 var(--f-display); text-transform: uppercase; 
 .tile-qty { font-size: 12px; color: var(--yellow); }
 .tile-src { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 .tile-src.out { color: var(--down); }
+.tile-src.swap { color: var(--yellow); }
 .quick-add { position: absolute; right: 10px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--yellow); background: none; color: var(--yellow); display: grid; place-items: center; cursor: pointer; transition: background .12s, color .12s; }
 .quick-add:hover { background: var(--yellow); color: #000; }
 .quick-add svg { width: 16px; height: 16px; }
@@ -235,7 +236,7 @@ tbody tr:last-child td { border-bottom: 0; }
       <div><button class="link-btn" id="export">Export backup</button> · <button class="link-btn" id="import">Import</button></div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
       <div id="price-date">Prices: not loaded yet</div>
-      <div>Prices from <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a></div>
+      <div>Prices from <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a>; <a href="https://www.ramchannel.com/collections/neuroscape-singles" target="_blank" rel="noopener">RAM Channel</a> when Elderwood is sold out</div>
     </div>
   </nav>
 
@@ -292,11 +293,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 const code = c => c.set === "GEN" ? `GEN ${String(c.num).padStart(3, "0")}` : c.set === "PRM" ? `PRM ${c.code || c.num}` : SETS[c.set];
 const isEmpty = o => !o || (!(o.qty > 0) && !o.wish);
 const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
-// Price rule: Elderwood only. A sold-out card keeps Elderwood's listed price.
+// Price rule: Elderwood. When Elderwood is sold out, use RAM Channel's price instead.
+// (If RAM Channel doesn't list it either, keep Elderwood's sold-out price.) Not sold at Elderwood = no price.
 const isPrice = v => typeof v === "number" && v > 0;
 function priceInfo(id) {
   const p = S.prices[id]; if (!p || !isPrice(p.elder)) return null;
-  return { price: p.elder, src: p.elderAvail === false ? "Elderwood (sold out)" : "Elderwood" };
+  if (p.elderAvail !== false) return { price: p.elder, src: "Elderwood", label: "Elderwood", cls: "" };
+  if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (Elderwood sold out)", label: "RAM Channel · Elderwood sold out", cls: "swap" };
+  return { price: p.elder, src: "Elderwood (sold out, not at RAM Channel)", label: "Elderwood · sold out", cls: "out" };
 }
 function marketPrice(id) { const i = priceInfo(id); return i ? i.price : null; }
 function unitValue(id) {
@@ -483,7 +487,7 @@ function tile(c) {
     <div class="tile-foot">
       ${mp != null ? `<div class="tile-price"><span class="tri ${dir}">${dir === "down" ? "▼" : "▲"}</span>${money(mp)}</div>
         <div class="tile-change ${dir}">${sign}${money(Math.abs(ch.abs))} (${sign}${Math.abs(ch.pct).toFixed(2)}%)</div>
-        <div class="tile-src ${S.prices[c.id]?.elderAvail === false ? "out" : ""}">Elderwood${S.prices[c.id]?.elderAvail === false ? " · sold out" : ""}</div>`
+        <div class="tile-src ${priceInfo(c.id).cls}">${esc(priceInfo(c.id).label)}</div>`
         : `<div class="tile-price none">Not sold at Elderwood</div>`}
       ${qty ? `<div class="tile-qty">Qty: ${qty}</div>` : ""}
     </div>
@@ -713,12 +717,13 @@ function renderDetail(refresh) {
     <section>
       <div class="section-title"><h2>Price</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "All prices on this site come from Elderwood", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
+        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", p.elderAvail === false ? "Sold out, so RAM Channel's price is used" : "Price used on this site", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
+        ${priceInfo(c.id)?.cls === "swap" ? storeRow("RAM Channel", "Price used while Elderwood is sold out", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
       </div>
     </section>
     ${ramLinks.length ? `<section>
       <div class="section-title"><h2>Also listed at RAM Channel</h2></div>
-      <div class="stores">${ramLinks.map(h => storeRow("RAM Channel", edLabel(h) + " · not used for pricing", false, RAM + h)).join("")}
+      <div class="stores">${ramLinks.map(h => storeRow("RAM Channel", edLabel(h), false, RAM + h)).join("")}
       </div>
     </section>` : ""}
   </aside>`;

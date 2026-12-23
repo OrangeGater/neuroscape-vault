@@ -18,9 +18,10 @@ PRICES = ROOT / "data" / "prices.json"
 HISTORY = ROOT / "data" / "price-history.json"
 UA = "NeuroscapeVault/1.0 (personal collection tracker; one run per day; github.com)"
 
-# Prices come from Elderwood only. (RAM Channel is still linked on each card, but not priced.)
+# Elderwood is the price source. RAM Channel is fetched only to price cards Elderwood has sold out.
 STORES = {
     "elder": {"base": "https://elderwoodscc.com", "collections": ["neuroscape"]},
+    "ram": {"base": "https://www.ramchannel.com", "collections": ["neuroscape-singles"]},
 }
 
 
@@ -111,9 +112,15 @@ def pick(handles, listing, kind="std"):
 
 
 def market_price(rec):
-    """Elderwood's price (in stock or not). Same rule as priceInfo() in index.html."""
-    v = rec.get("elder")
-    return v if isinstance(v, (int, float)) and v > 0 else None
+    """Elderwood's price. If Elderwood is sold out, RAM Channel's price (when RAM lists the card).
+    Cards Elderwood doesn't sell get no price. Same rule as priceInfo() in index.html."""
+    def ok(v):
+        return isinstance(v, (int, float)) and v > 0
+    if not ok(rec.get("elder")):
+        return None
+    if rec.get("elderAvail") is False and ok(rec.get("ram")):
+        return rec["ram"]
+    return rec["elder"]
 
 
 def main():
