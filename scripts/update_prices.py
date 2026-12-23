@@ -18,8 +18,8 @@ PRICES = ROOT / "data" / "prices.json"
 HISTORY = ROOT / "data" / "price-history.json"
 UA = "NeuroscapeVault/1.0 (personal collection tracker; one run per day; github.com)"
 
+# Prices come from Elderwood only. (RAM Channel is still linked on each card, but not priced.)
 STORES = {
-    "ram": {"base": "https://www.ramchannel.com", "collections": ["neuroscape-singles", "neuroscape"]},
     "elder": {"base": "https://elderwoodscc.com", "collections": ["neuroscape"]},
 }
 
@@ -111,19 +111,9 @@ def pick(handles, listing, kind="std"):
 
 
 def market_price(rec):
-    """Elderwood first; if Elderwood is sold out or doesn't list it, RAM Channel.
-    Same rule as priceInfo() in index.html."""
-    def ok(v):
-        return isinstance(v, (int, float)) and v > 0
-    if ok(rec.get("elder")) and rec.get("elderAvail") is not False:
-        return rec["elder"]
-    if ok(rec.get("ram")) and rec.get("ramAvail") is not False:
-        return rec["ram"]
-    if ok(rec.get("elder")):
-        return rec["elder"]
-    if ok(rec.get("ram")):
-        return rec["ram"]
-    return None
+    """Elderwood's price (in stock or not). Same rule as priceInfo() in index.html."""
+    v = rec.get("elder")
+    return v if isinstance(v, (int, float)) and v > 0 else None
 
 
 def main():
@@ -151,7 +141,7 @@ def main():
     for c in catalog:
         prev = old_cards.get(c["id"], {})
         rec = {}
-        for key, field in (("ram", "ram"), ("elder", "elder")):
+        for key, field in ((k, k) for k in STORES):
             handles, kind = c.get(field) or [], "std"
             if key == "ram" and c.get("variant") == "foil":
                 # RAM Channel lists the foil as a variant on the regular card's product
@@ -177,11 +167,16 @@ def main():
 
     history = json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else {}
     day = now.date().isoformat()
-    for cid, rec in cards.items():
+    for cid in [c["id"] for c in catalog]:
+        rec = cards.get(cid, {})
         price = market_price(rec)
-        if price is None:
-            continue
         pts = [p for p in history.get(cid, []) if p[0] != day]
+        if price is None:  # no Elderwood price today: drop any point already written for today
+            if pts:
+                history[cid] = pts
+            else:
+                history.pop(cid, None)
+            continue
         pts.append([day, price])
         history[cid] = pts[-365:]
     HISTORY.write_text(json.dumps(history, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")

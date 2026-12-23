@@ -290,16 +290,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const code = c => c.set === "GEN" ? `GEN ${String(c.num).padStart(3, "0")}` : c.set === "PRM" ? `PRM ${c.code || c.num}` : SETS[c.set];
 const isEmpty = o => !o || (!(o.qty > 0) && !o.wish);
 const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
-// Price rule: Elderwood first. If Elderwood is sold out (or doesn't list the card), use RAM Channel.
-// If neither has it in stock, fall back to Elderwood's last listed price, then RAM's.
+// Price rule: Elderwood only. A sold-out card keeps Elderwood's listed price.
 const isPrice = v => typeof v === "number" && v > 0;
 function priceInfo(id) {
-  const p = S.prices[id]; if (!p) return null;
-  if (isPrice(p.elder) && p.elderAvail !== false) return { price: p.elder, src: "Elderwood" };
-  if (isPrice(p.ram) && p.ramAvail !== false) return { price: p.ram, src: isPrice(p.elder) ? "RAM Channel (Elderwood sold out)" : "RAM Channel (not at Elderwood)" };
-  if (isPrice(p.elder)) return { price: p.elder, src: "Elderwood (sold out everywhere)" };
-  if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (sold out everywhere)" };
-  return null;
+  const p = S.prices[id]; if (!p || !isPrice(p.elder)) return null;
+  return { price: p.elder, src: p.elderAvail === false ? "Elderwood (sold out)" : "Elderwood" };
 }
 function marketPrice(id) { const i = priceInfo(id); return i ? i.price : null; }
 function unitValue(id) {
@@ -551,7 +546,7 @@ function viewPortfolio() {
     </section>`;
 }
 function priceNotice() {
-  return `<div class="notice"><div><b>Store prices haven't been fetched yet.</b> They update once a day from RAM Channel and Elderwood. Until then, values use the price you paid or your own value for each card. Every card links to both stores so you can check a live price.</div></div>`;
+  return `<div class="notice"><div><b>Prices haven't been fetched yet.</b> They update once a day from Elderwood. Until then, values use the price you paid or your own value for each card. Every card links to both stores so you can check a live price.</div></div>`;
 }
 function drawChart() {
   const svg = $("#chart"); if (!svg) return;
@@ -675,7 +670,7 @@ function renderDetail(refresh) {
   const o = S.owned[c.id] || {}, p = S.prices[c.id] || {};
   const siblings = c.set === "GEN" ? S.catalog.filter(x => x.set === "GEN" && x.num === c.num) : [];
   const storeRow = (name, sub, price, href, avail) => `<div class="store"><div style="min-width:0"><div class="store-name">${name}</div><div class="store-sub">${sub}</div></div>
-      ${typeof price === "number" ? `<span class="money">${money(price)}${avail === false ? ' <span class="muted">sold out</span>' : ""}</span>` : `<span class="muted">No price yet</span>`}
+      ${typeof price === "number" ? `<span class="money">${money(price)}${avail === false ? ' <span class="muted">sold out</span>' : ""}</span>` : price === false ? `<span></span>` : `<span class="muted">No price yet</span>`}
       ${href ? `<a class="btn ghost" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open on ${name}">${ICON.ext}</a>` : `<span></span>`}</div>`;
   const base = c.variant === "foil" && c.set === "GEN" ? S.byId[c.id.slice(0, -1)] : null;
   const ramLinks = (c.ram && c.ram.length ? c.ram : base?.ram) || [], elderLinks = c.elder || [];
@@ -715,9 +710,8 @@ function renderDetail(refresh) {
     <section>
       <div class="section-title"><h2>Where to buy</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${ramLinks.length || p.ram != null ? storeRow("RAM Channel", ramLinks.length > 1 ? `Lowest of ${ramLinks.length} listings` : edLabel(ramLinks[0]), p.ram, null, p.ramAvail) : ""}
-        ${ramLinks.length > 1 ? ramLinks.map(h => storeRow("RAM Channel", edLabel(h), null, RAM + h)).join("") : ramLinks.length ? storeRow("RAM Channel", "Open listing", null, RAM + ramLinks[0]) : ""}
-        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "Single", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : ""}
+        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "Price source", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : ""}
+        ${ramLinks.map(h => storeRow("RAM Channel", edLabel(h) + " · check price on site", false, RAM + h)).join("")}
         ${!ramLinks.length && !elderLinks.length ? `<p class="chart-note">No store listing found for this item.</p>` : ""}
       </div>
     </section>
