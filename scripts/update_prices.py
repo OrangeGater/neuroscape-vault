@@ -40,9 +40,14 @@ def get_json(url, tries=4):
     raise RuntimeError("unreachable")
 
 
-def fetch_store(base, collections):
+META = ROOT / "data" / "store-meta.json"
+store_meta = {}
+
+
+def fetch_store(base, collections, key=None):
     """Return {handle: (lowest_price, available)} for every product in the collections."""
     out = {}
+    meta = store_meta.setdefault(key, {}) if key else {}
     for col in collections:
         page = 1
         while True:
@@ -56,6 +61,15 @@ def fetch_store(base, collections):
                 avail_prices = [float(v["price"]) for v in variants if v.get("available") and v.get("price")]
                 low = min(avail_prices) if avail_prices else min(prices)
                 out[p["handle"]] = (round(low, 2), bool(avail_prices))
+                tags = p.get("tags") or []
+                if isinstance(tags, str):
+                    tags = [t.strip() for t in tags.split(",") if t.strip()]
+                meta[p["handle"]] = {
+                    "type": p.get("product_type") or "",
+                    "tags": tags,
+                    "options": [o.get("name") for o in (p.get("options") or [])],
+                    "variants": [v.get("title") for v in variants][:6],
+                }
             print(f"  {col} page {page}: {len(products)} products", flush=True)
             if len(products) < 250:
                 break
@@ -85,7 +99,7 @@ def main():
     for key, cfg in STORES.items():
         print(f"Fetching {key} ({cfg['base']})", flush=True)
         try:
-            listings[key] = fetch_store(cfg["base"], cfg["collections"])
+            listings[key] = fetch_store(cfg["base"], cfg["collections"], key)
             ok[key] = True
             print(f"  {len(listings[key])} priced listings", flush=True)
         except Exception as e:  # keep the previous prices for this store
@@ -129,6 +143,9 @@ def main():
         pts.append([day, min(vals)])
         history[cid] = pts[-365:]
     HISTORY.write_text(json.dumps(history, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+
+    if all(ok.values()):
+        META.write_text(json.dumps(store_meta, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
 
     print(f"Wrote prices for {len(cards)} of {len(catalog)} catalog items.")
     return 0
