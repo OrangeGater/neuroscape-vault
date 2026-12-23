@@ -290,11 +290,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 const code = c => c.set === "GEN" ? `GEN ${String(c.num).padStart(3, "0")}` : c.set === "PRM" ? `PRM ${c.code || c.num}` : SETS[c.set];
 const isEmpty = o => !o || (!(o.qty > 0) && !o.wish);
 const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
-function marketPrice(id) {
+// Price rule: Elderwood first. If Elderwood is sold out (or doesn't list the card), use RAM Channel.
+// If neither has it in stock, fall back to Elderwood's last listed price, then RAM's.
+const isPrice = v => typeof v === "number" && v > 0;
+function priceInfo(id) {
   const p = S.prices[id]; if (!p) return null;
-  const vals = [p.ram, p.elder].filter(v => typeof v === "number" && v > 0);
-  return vals.length ? Math.min(...vals) : null;
+  if (isPrice(p.elder) && p.elderAvail !== false) return { price: p.elder, src: "Elderwood" };
+  if (isPrice(p.ram) && p.ramAvail !== false) return { price: p.ram, src: isPrice(p.elder) ? "RAM Channel (Elderwood sold out)" : "RAM Channel (not at Elderwood)" };
+  if (isPrice(p.elder)) return { price: p.elder, src: "Elderwood (sold out everywhere)" };
+  if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (sold out everywhere)" };
+  return null;
 }
+function marketPrice(id) { const i = priceInfo(id); return i ? i.price : null; }
 function unitValue(id) {
   const m = marketPrice(id); if (m != null) return m;
   const o = S.owned[id]; if (!o) return null;
@@ -654,7 +661,7 @@ function viewWishlist() {
   const list = wishList().filter(c => matchesQuery(c, S.q)).sort((a, z) => a.num - z.num);
   const cost = list.reduce((a, c) => a + (marketPrice(c.id) || 0), 0);
   return `<div class="head-row"><div><div class="eyebrow">Wishlist</div><h1>Cards I want</h1></div>
-    ${list.length ? `<div class="num" style="color:var(--muted)">${list.length} cards${cost ? " · " + money(cost) + " at lowest store price" : ""}</div>` : ""}</div>
+    ${list.length ? `<div class="num" style="color:var(--muted)">${list.length} cards${cost ? " · " + money(cost) + " at market price" : ""}</div>` : ""}</div>
     ${list.length ? `<div class="grid">${list.map(tile).join("")}</div>` : `<div class="panel empty"><h3>Nothing on your wishlist</h3><p>Open any card and press <b>Add to wishlist</b> to track cards you're hunting for.</p><a class="btn" href="#browse">Browse cards</a></div>`}`;
 }
 
@@ -687,7 +694,7 @@ function renderDetail(refresh) {
           ${c.rarity ? `<dt>Rarity</dt><dd>${esc(c.rarity)}${c.iconic ? " · Iconic" : ""}</dd>` : ""}
           ${c.type ? `<dt>Type</dt><dd>${esc(c.type)}${c.faction ? " · " + esc(c.faction) : ""}</dd>` : ""}
           <dt>Printing</dt><dd>${esc(c.finish || VARIANT_LABEL[c.variant])}</dd>
-          <dt>Market</dt><dd class="num">${marketPrice(c.id) != null ? money(marketPrice(c.id)) + " <span style='color:var(--muted)'>(lowest store)</span>" : "—"}</dd></dl>
+          <dt>Market</dt><dd>${priceInfo(c.id) ? `<span class="num">${money(priceInfo(c.id).price)}</span> <span style="color:var(--muted)">from ${esc(priceInfo(c.id).src)}</span>` : "—"}</dd></dl>
         ${siblings.length > 1 ? `<div class="printings">${siblings.map(s => `<button class="chip" data-open="${esc(s.id)}" aria-pressed="${s.id === c.id}">${esc(VARIANT_LABEL[s.variant])}${S.owned[s.id]?.qty ? " ×" + S.owned[s.id].qty : ""}</button>`).join("")}</div>` : ""}
       </div>
     </div>
@@ -717,7 +724,7 @@ function renderDetail(refresh) {
   </aside>`;
   if (!refresh) $(".drawer [data-close]", root)?.focus();
 }
-// Lowest-store-price history for one card, from data/price-history.json ({id: [[date, price], ...]}).
+// Market-price history for one card, from data/price-history.json ({id: [[date, price], ...]}).
 function priceSpark(id) {
   const raw = (S.priceHistory[id] || []).filter(p => typeof p[1] === "number");
   if (raw.length < 2) return "";
@@ -728,7 +735,7 @@ function priceSpark(id) {
   const line = raw.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
   const first = raw[0][1], last = raw[raw.length - 1][1], ch = last - first;
   return `<section><div class="section-title"><h2>Price history</h2><span class="delta ${Math.abs(ch) < .005 ? "flat" : ch > 0 ? "up" : "down"}">${ch > 0 ? "+" : ch < 0 ? "−" : ""}${money(Math.abs(ch))} since ${esc(raw[0][0])}</span></div>
-    <svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lowest store price over time">
+    <svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Market price over time">
       ${[lo, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${L - 6}" y="${(y(t) + 4).toFixed(1)}" fill="var(--muted)" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${money(t)}</text>`).join("")}
       <path d="${line}" fill="none" stroke="var(--yellow)" stroke-width="2"/>
       <circle cx="${x(raw.length - 1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="4" fill="var(--yellow)" stroke="var(--panel)" stroke-width="2"/>

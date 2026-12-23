@@ -5,7 +5,7 @@ A Collectr-style collection tracker for the Neuroscape TCG (Genesis Unlimited, f
 - **Portfolio**: total value, value-over-time chart, cost basis, gain/loss, set completion.
 - **Card database**: every card with art, search, filters, and links to RAM Channel and Elderwood listings.
 - **Collection / Wishlist**: quantity, condition, price paid, your own value, notes.
-- **Prices**: `data/prices.json` is refreshed daily by the *Update prices* GitHub Action, which reads each store's public Shopify product feed. A card's market price is its lowest current store price. Per-card price history is kept in `data/price-history.json`.
+- **Prices**: `data/prices.json` is refreshed daily by the *Update prices* GitHub Action, which reads each store's public Shopify product feed. A card's market price is Elderwood's price. When Elderwood is sold out (or doesn't carry the card), RAM Channel's price is used instead. Per-card price history is kept in `data/price-history.json`.
 
 Your collection is saved in your browser (localStorage). Use **Export backup** in the sidebar to keep a copy or move it to another device, and **Import** to load it.
 

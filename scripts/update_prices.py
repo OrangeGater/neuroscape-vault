@@ -110,6 +110,22 @@ def pick(handles, listing, kind="std"):
     return min(p for p, _ in found), False
 
 
+def market_price(rec):
+    """Elderwood first; if Elderwood is sold out or doesn't list it, RAM Channel.
+    Same rule as priceInfo() in index.html."""
+    def ok(v):
+        return isinstance(v, (int, float)) and v > 0
+    if ok(rec.get("elder")) and rec.get("elderAvail") is not False:
+        return rec["elder"]
+    if ok(rec.get("ram")) and rec.get("ramAvail") is not False:
+        return rec["ram"]
+    if ok(rec.get("elder")):
+        return rec["elder"]
+    if ok(rec.get("ram")):
+        return rec["ram"]
+    return None
+
+
 def main():
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     old = json.loads(PRICES.read_text(encoding="utf-8")) if PRICES.exists() else {"cards": {}}
@@ -162,11 +178,11 @@ def main():
     history = json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else {}
     day = now.date().isoformat()
     for cid, rec in cards.items():
-        vals = [rec[k] for k in ("ram", "elder") if isinstance(rec.get(k), (int, float)) and rec[k] > 0]
-        if not vals:
+        price = market_price(rec)
+        if price is None:
             continue
         pts = [p for p in history.get(cid, []) if p[0] != day]
-        pts.append([day, min(vals)])
+        pts.append([day, price])
         history[cid] = pts[-365:]
     HISTORY.write_text(json.dumps(history, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
 
