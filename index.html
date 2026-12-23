@@ -128,6 +128,8 @@ h2 { margin: 0; font: 600 15px/1.2 var(--f-display); text-transform: uppercase; 
 .tile-change { font: 500 11.5px var(--f-mono); font-variant-numeric: tabular-nums; }
 .tile-change.up { color: var(--up); } .tile-change.down { color: var(--down); } .tile-change.flat { color: var(--muted); }
 .tile-qty { font-size: 12px; color: var(--yellow); }
+.tile-src { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+.tile-src.out { color: var(--down); }
 .quick-add { position: absolute; right: 10px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--yellow); background: none; color: var(--yellow); display: grid; place-items: center; cursor: pointer; transition: background .12s, color .12s; }
 .quick-add:hover { background: var(--yellow); color: #000; }
 .quick-add svg { width: 16px; height: 16px; }
@@ -233,7 +235,7 @@ tbody tr:last-child td { border-bottom: 0; }
       <div><button class="link-btn" id="export">Export backup</button> · <button class="link-btn" id="import">Import</button></div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
       <div id="price-date">Prices: not loaded yet</div>
-      <div>Sources: <a href="https://www.ramchannel.com/collections/neuroscape-singles" target="_blank" rel="noopener">RAM Channel</a> · <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a></div>
+      <div>Prices from <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a></div>
     </div>
   </nav>
 
@@ -349,7 +351,7 @@ function loadLocal() {
 }
 // Prices are refreshed daily by the GitHub Action (scripts/update_prices.py).
 function loadPrices() {
-  const bust = "?v=" + Date.now().toString(36).slice(0, -4);
+  const bust = "?v=" + Date.now().toString(36);
   fetch("data/prices.json" + bust).then(r => r.ok ? r.json() : null).then(p => {
     if (!p || !p.cards) return;
     S.prices = p.cards; S.priceUpdated = p.updated || null;
@@ -480,8 +482,9 @@ function tile(c) {
     <div class="tile-sub">${esc(subLine(c))}</div>
     <div class="tile-foot">
       ${mp != null ? `<div class="tile-price"><span class="tri ${dir}">${dir === "down" ? "▼" : "▲"}</span>${money(mp)}</div>
-        <div class="tile-change ${dir}">${sign}${money(Math.abs(ch.abs))} (${sign}${Math.abs(ch.pct).toFixed(2)}%)</div>`
-        : `<div class="tile-price none">No store price</div>`}
+        <div class="tile-change ${dir}">${sign}${money(Math.abs(ch.abs))} (${sign}${Math.abs(ch.pct).toFixed(2)}%)</div>
+        <div class="tile-src ${S.prices[c.id]?.elderAvail === false ? "out" : ""}">Elderwood${S.prices[c.id]?.elderAvail === false ? " · sold out" : ""}</div>`
+        : `<div class="tile-price none">Not sold at Elderwood</div>`}
       ${qty ? `<div class="tile-qty">Qty: ${qty}</div>` : ""}
     </div>
     <button class="quick-add" data-add="${esc(c.id)}" aria-label="Add one ${esc(c.name)} to collection" title="Add to collection">${ICON.plus}</button>
@@ -708,13 +711,16 @@ function renderDetail(refresh) {
     </section>
     ${priceSpark(c.id)}
     <section>
-      <div class="section-title"><h2>Where to buy</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
+      <div class="section-title"><h2>Price</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "Price source", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : ""}
-        ${ramLinks.map(h => storeRow("RAM Channel", edLabel(h) + " · check price on site", false, RAM + h)).join("")}
-        ${!ramLinks.length && !elderLinks.length ? `<p class="chart-note">No store listing found for this item.</p>` : ""}
+        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "All prices on this site come from Elderwood", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
       </div>
     </section>
+    ${ramLinks.length ? `<section>
+      <div class="section-title"><h2>Also listed at RAM Channel</h2></div>
+      <div class="stores">${ramLinks.map(h => storeRow("RAM Channel", edLabel(h) + " · not used for pricing", false, RAM + h)).join("")}
+      </div>
+    </section>` : ""}
   </aside>`;
   if (!refresh) $(".drawer [data-close]", root)?.focus();
 }
