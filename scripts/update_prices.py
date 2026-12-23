@@ -60,7 +60,18 @@ def fetch_store(base, collections, key=None):
                     continue
                 avail_prices = [float(v["price"]) for v in variants if v.get("available") and v.get("price")]
                 low = min(avail_prices) if avail_prices else min(prices)
-                out[p["handle"]] = (round(low, 2), bool(avail_prices))
+                # per-printing prices: RAM Channel sells foils as a variant of the same product
+                by_print = {}
+                for v in variants:
+                    if v.get("price") in (None, ""):
+                        continue
+                    title = (v.get("title") or "").lower()
+                    kind = "surge" if "surge" in title else "foil" if "foil" in title else "std"
+                    pr, av = float(v["price"]), bool(v.get("available"))
+                    cur = by_print.get(kind)
+                    if cur is None or (av and not cur[1]) or (av == cur[1] and pr < cur[0]):
+                        by_print[kind] = (round(pr, 2), av)
+                out[p["handle"]] = by_print or {"std": (round(low, 2), bool(avail_prices))}
                 tags = p.get("tags") or []
                 if isinstance(tags, str):
                     tags = [t.strip() for t in tags.split(",") if t.strip()]
@@ -79,9 +90,18 @@ def fetch_store(base, collections, key=None):
     return out
 
 
-def pick(handles, listing):
-    """Lowest available price across a card's listings, else lowest listed price."""
-    found = [listing[h] for h in handles if h in listing]
+def pick(handles, listing, kind="std"):
+    """Lowest available price across a card's listings, else lowest listed price.
+    kind: 'std' for regular printings, 'foil' to read only the Foil variant of RAM Channel products."""
+    found = []
+    for h in handles:
+        prints = listing.get(h)
+        if not prints:
+            continue
+        if kind in prints:
+            found.append(prints[kind])
+        elif kind == "std" and len(prints) == 1:
+            found.append(next(iter(prints.values())))
     if not found:
         return None, None
     avail = [p for p, a in found if a]
@@ -110,13 +130,19 @@ def main():
         print("No store could be reached; leaving prices unchanged.")
         return 0
 
+    by_id = {c["id"]: c for c in catalog}
     cards = {}
     for c in catalog:
         prev = old_cards.get(c["id"], {})
         rec = {}
         for key, field in (("ram", "ram"), ("elder", "elder")):
+            handles, kind = c.get(field) or [], "std"
+            if key == "ram" and c.get("variant") == "foil":
+                # RAM Channel lists the foil as a variant on the regular card's product
+                base = by_id.get(c["id"][:-1], {})
+                handles, kind = base.get("ram") or [], "foil"
             if ok[key]:
-                price, avail = pick(c.get(field) or [], listings[key])
+                price, avail = pick(handles, listings[key], kind)
             else:
                 price, avail = prev.get(key), prev.get(key + "Avail")
             if price is not None:

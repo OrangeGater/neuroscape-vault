@@ -107,27 +107,30 @@ h2 { margin: 0; font: 600 15px/1.2 var(--f-display); text-transform: uppercase; 
 .result-count { color: var(--muted); font: 500 12px var(--f-mono); }
 
 /* card grid */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 16px; }
-.tile { position: relative; display: grid; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
-.tile-img { position: relative; aspect-ratio: 5 / 7; border-radius: 8px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); transition: transform .15s ease, border-color .15s ease; }
-.tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tile:hover .tile-img { transform: translateY(-3px); border-color: #4a4a5a; }
-.tile.not-owned .tile-img img { filter: saturate(.35) brightness(.7); }
-.tile.not-owned:hover .tile-img img { filter: none; }
-.badge-qty { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 2px 7px; border-radius: 4px; background: var(--red); color: #fff; font: 700 12px var(--f-mono); text-align: center; }
+/* Collectr-style card tile: art on top, name / set link / rarity • number, price + daily change, qty, round + button */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-align: left; transition: border-color .15s ease, background .15s ease; }
+.tile:hover { border-color: #3d3d4b; background: #17171e; }
+.tile-img { position: relative; aspect-ratio: 5 / 7; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+.tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s ease; }
+.tile:hover .tile-img img { transform: scale(1.02); }
 .badge-wish { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; background: rgba(10,10,13,.8); color: var(--yellow); }
 .badge-wish svg { width: 14px; height: 14px; }
-.quick-add { position: absolute; right: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 6px; border: 0; background: rgba(10,10,13,.85); color: var(--text); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .12s; }
-.tile:hover .quick-add, .quick-add:focus-visible { opacity: 1; }
-.quick-add:hover { background: var(--red); }
+.tile-name { margin-top: 10px; font-weight: 700; font-size: 14.5px; line-height: 1.25; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tile-set { all: unset; margin-top: 3px; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-set:hover { color: var(--text); }
+.tile-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-foot { margin-top: auto; padding-top: 14px; padding-right: 38px; display: grid; gap: 1px; }
+.tile-price { display: flex; align-items: center; gap: 6px; font: 700 15.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+.tile-price.none { font: 500 12px var(--f-body); color: var(--muted); }
+.tri { font-size: 10px; line-height: 1; }
+.tri.up { color: var(--up); } .tri.down { color: var(--down); } .tri.flat { color: var(--muted); }
+.tile-change { font: 500 11.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+.tile-change.up { color: var(--up); } .tile-change.down { color: var(--down); } .tile-change.flat { color: var(--muted); }
+.tile-qty { font-size: 12px; color: var(--yellow); }
+.quick-add { position: absolute; right: 10px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--yellow); background: none; color: var(--yellow); display: grid; place-items: center; cursor: pointer; transition: background .12s, color .12s; }
+.quick-add:hover { background: var(--yellow); color: #000; }
 .quick-add svg { width: 16px; height: 16px; }
-@media (hover: none) { .quick-add { opacity: 1; } }
-.tile-meta { display: grid; gap: 2px; min-width: 0; padding: 0 2px; }
-.tile-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile-row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.tile-code { font: 500 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
-.tile-price { font: 600 13px var(--f-mono); }
-.tile-price.none { color: var(--muted); font-weight: 500; font-size: 11px; }
 .vchip { display: inline-block; padding: 1px 6px; border-radius: 3px; font: 700 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; vertical-align: 1px; }
 .vchip.foil { background: var(--yellow); color: #000; }
 .vchip.alt { background: var(--red); color: #fff; }
@@ -274,8 +277,8 @@ const ICON = {
 const S = {
   catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null,
   route: "portfolio", q: "",
-  browse: { set: "GEN", variant: "all", own: "all", sort: "num", shown: PAGE },
-  coll: { sort: "value", dir: -1 },
+  browse: { set: "GEN", variant: "all", own: "all", rarity: "all", sort: "num", shown: PAGE },
+  coll: { sort: "value", dir: -1, view: (() => { try { return localStorage.getItem("nsv-cview") || "grid"; } catch { return "grid"; } })() },
   detail: null,
 };
 
@@ -407,7 +410,8 @@ function matchesQuery(c, q) {
   if (!q) return true;
   q = q.toLowerCase().trim();
   const n = String(c.num).padStart(3, "0");
-  return c.name.toLowerCase().includes(q) || n === q.padStart(3, "0") || code(c).toLowerCase().includes(q) || (VARIANT_LABEL[c.variant] || "").toLowerCase() === q;
+  return c.name.toLowerCase().includes(q) || n === q.padStart(3, "0") || code(c).toLowerCase().includes(q) || (VARIANT_LABEL[c.variant] || "").toLowerCase() === q
+    || [c.rarity, c.faction, c.type, c.finish].some(v => v && v.toLowerCase().includes(q));
 }
 
 /* ---------- rendering ---------- */
@@ -441,20 +445,45 @@ function render() {
   if (S.route === "portfolio") drawChart();
 }
 
+// "Hex, Codemancer (Pixel Holo)", like Collectr's "Snorlax VMAX (Secret)"
+const displayName = c => c.finish ? `${c.name} (${c.finish.replace(" Chroma Holo", "")})` : c.name;
+// "Quantum Rare • 001/255"
+function subLine(c) {
+  const parts = [];
+  if (c.rarity) parts.push(c.rarity);
+  else if (c.type) parts.push(c.type);
+  else parts.push(VARIANT_LABEL[c.variant]);
+  if (c.set === "GEN") parts.push(c.num <= 255 ? `${String(c.num).padStart(3, "0")}/255` : String(c.num));
+  else if (c.set === "PRM") parts.push(c.code || String(c.num));
+  return parts.join(" • ");
+}
+// Change between the last two daily price points
+function dailyChange(id) {
+  const h = (S.priceHistory[id] || []).filter(p => typeof p[1] === "number");
+  const now = marketPrice(id);
+  if (now == null || h.length < 2) return now == null ? null : { abs: 0, pct: 0 };
+  const prev = h[h.length - 2][1], last = now;
+  return { abs: last - prev, pct: prev ? (last - prev) / prev * 100 : 0 };
+}
 function tile(c) {
-  const o = S.owned[c.id], qty = o?.qty || 0, mp = marketPrice(c.id);
-  const vchip = c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span> ` : "";
-  return `<div class="tile ${qty ? "" : "not-owned"}" data-open="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.name)} ${esc(code(c))}">
+  const o = S.owned[c.id], qty = o?.qty || 0, mp = marketPrice(c.id), ch = dailyChange(c.id);
+  const dir = !ch || Math.abs(ch.abs) < .005 ? "flat" : ch.abs > 0 ? "up" : "down";
+  const sign = dir === "up" ? "+" : dir === "down" ? "-" : "";
+  return `<div class="tile" data-open="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(displayName(c))}, ${esc(subLine(c))}">
     <div class="tile-img">${c.img ? `<img loading="lazy" src="${esc(c.img)}" alt="">` : ""}
-      ${qty ? `<span class="badge-qty">×${qty}</span>` : ""}
       ${o?.wish ? `<span class="badge-wish" title="On wishlist">${ICON.star}</span>` : ""}
-      <button class="quick-add" data-add="${esc(c.id)}" aria-label="Add one ${esc(c.name)}" title="Add one">${ICON.plus}</button>
     </div>
-    <div class="tile-meta">
-      <div class="tile-name">${esc(c.name)}</div>
-      <div class="tile-row"><span class="tile-code">${vchip}${esc(code(c))}</span>
-        ${mp != null ? `<span class="tile-price">${money(mp)}</span>` : `<span class="tile-price none">no price</span>`}</div>
-    </div></div>`;
+    <div class="tile-name">${esc(displayName(c))}</div>
+    <button class="tile-set" data-set="${esc(c.set)}" title="Show all ${esc(SETS[c.set])}">${esc(c.set === "GEN" ? "Neuroscape: Genesis" : SETS[c.set])}</button>
+    <div class="tile-sub">${esc(subLine(c))}</div>
+    <div class="tile-foot">
+      ${mp != null ? `<div class="tile-price"><span class="tri ${dir}">${dir === "down" ? "▼" : "▲"}</span>${money(mp)}</div>
+        <div class="tile-change ${dir}">${sign}${money(Math.abs(ch.abs))} (${sign}${Math.abs(ch.pct).toFixed(2)}%)</div>`
+        : `<div class="tile-price none">No store price</div>`}
+      ${qty ? `<div class="tile-qty">Qty: ${qty}</div>` : ""}
+    </div>
+    <button class="quick-add" data-add="${esc(c.id)}" aria-label="Add one ${esc(c.name)} to collection" title="Add to collection">${ICON.plus}</button>
+  </div>`;
 }
 
 function viewPortfolio() {
@@ -552,6 +581,7 @@ function browseList() {
     if (b.set !== "all" && c.set !== b.set) return false;
     if (b.variant === "normal" && c.variant !== "normal") return false;
     if (b.variant === "special" && (c.variant === "normal")) return false;
+    if (b.rarity !== "all" && c.rarity !== b.rarity) return false;
     const q = S.owned[c.id]?.qty > 0;
     if (b.own === "owned" && !q) return false;
     if (b.own === "missing" && q) return false;
@@ -574,6 +604,7 @@ function viewBrowse() {
     <div class="filters">
       ${b.set === "GEN" ? `<div class="seg">${seg("variant", "all", "All printings")}${seg("variant", "normal", "Normal")}${seg("variant", "special", "Foil & alt")}</div>` : ""}
       <div class="seg">${seg("own", "all", "All")}${seg("own", "owned", "Owned")}${seg("own", "missing", "Missing")}</div>
+      ${b.set === "GEN" ? `<select class="select" id="rarity" aria-label="Rarity">${["all", "Common", "Uncommon", "Rare", "Quantum Rare"].map(r => `<option value="${r}" ${b.rarity === r ? "selected" : ""}>${r === "all" ? "All rarities" : r}</option>`).join("")}</select>` : ""}
       <span class="spacer"></span>
       <span class="result-count">${list.length} results</span>
       <select class="select" id="sort" aria-label="Sort">
@@ -598,13 +629,19 @@ function viewCollection() {
   list.sort((a, z) => { const A = key(a), Z = key(z); return (typeof A === "string" ? A.localeCompare(Z) : A - Z) * dir; });
   const th = (k, label, cls = "") => `<th class="${cls}"><button data-cs="${k}">${label}${sort === k ? (dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   const t = totals();
-  return `<div class="head-row"><div><div class="eyebrow">Collection</div><h1>My cards</h1></div>
+  const head = `<div class="head-row"><div><div class="eyebrow">Collection</div><h1>My cards</h1></div>
       <div class="num" style="color:var(--muted)">${t.count} cards · ${money(t.value)}</div></div>
+    <div class="filters"><div class="seg"><button data-cview="grid" aria-pressed="${S.coll.view !== "list"}">Grid</button><button data-cview="list" aria-pressed="${S.coll.view === "list"}">List</button></div>
+      <span class="spacer"></span>
+      <div class="seg">${[["value", "Value"], ["price", "Price"], ["num", "Number"], ["name", "Name"]].map(([k, l]) => `<button data-cs="${k}" aria-pressed="${sort === k}">${l}${sort === k ? (dir > 0 ? " ▲" : " ▼") : ""}</button>`).join("")}</div></div>`;
+  if (S.coll.view !== "list") return `${head}
+    ${list.length ? `<div class="grid">${list.map(tile).join("")}</div>` : `<div class="empty"><p>No owned cards match “${esc(S.q)}”.</p></div>`}`;
+  return `${head}
     <div class="table-wrap"><table>
       <thead><tr>${th("name", "Card")}${th("num", "Number")}<th>Cond.</th>${th("qty", "Qty", "r")}${th("paid", "Paid ea.", "r")}${th("price", "Value ea.", "r")}${th("value", "Total", "r")}<th class="r">Gain</th></tr></thead>
       <tbody>${list.map(c => { const o = S.owned[c.id], v = unitValue(c.id), g = v != null && o.paid != null ? (v - o.paid) * o.qty : null;
-        return `<tr data-open="${esc(c.id)}"><td><div class="cell-card"><img src="${esc(c.img || "")}" alt="" loading="lazy"><span>${esc(c.name)} ${c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span>` : ""}</span></div></td>
-          <td class="num">${esc(code(c))}</td><td>${esc(o.cond || "NM")}</td><td class="r num">${o.qty}</td><td class="r num">${money(o.paid)}</td>
+        return `<tr data-open="${esc(c.id)}"><td><div class="cell-card"><img src="${esc(c.img || "")}" alt="" loading="lazy"><span>${esc(displayName(c))}</span></div></td>
+          <td class="num">${esc(subLine(c))}</td><td>${esc(o.cond || "NM")}</td><td class="r num">${o.qty}</td><td class="r num">${money(o.paid)}</td>
           <td class="r num">${money(v)}${marketPrice(c.id) == null && v != null ? ' <span title="Your own value" style="color:var(--muted)">*</span>' : ""}</td>
           <td class="r num">${v != null ? money(v * o.qty) : "—"}</td>
           <td class="r num delta ${g == null || Math.abs(g) < .005 ? "flat" : g > 0 ? "up" : "down"}">${g == null ? "—" : (g > 0 ? "+" : g < 0 ? "−" : "") + money(Math.abs(g))}</td></tr>`; }).join("")}</tbody>
@@ -633,7 +670,10 @@ function renderDetail(refresh) {
   const storeRow = (name, sub, price, href, avail) => `<div class="store"><div style="min-width:0"><div class="store-name">${name}</div><div class="store-sub">${sub}</div></div>
       ${typeof price === "number" ? `<span class="money">${money(price)}${avail === false ? ' <span class="muted">sold out</span>' : ""}</span>` : `<span class="muted">No price yet</span>`}
       ${href ? `<a class="btn ghost" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open on ${name}">${ICON.ext}</a>` : `<span></span>`}</div>`;
-  const ramLinks = c.ram || [], elderLinks = c.elder || [];
+  const base = c.variant === "foil" && c.set === "GEN" ? S.byId[c.id.slice(0, -1)] : null;
+  const ramLinks = (c.ram && c.ram.length ? c.ram : base?.ram) || [], elderLinks = c.elder || [];
+  const ramEd = (c.ramEd || base?.ramEd || {});
+  const edLabel = h => (ramEd[h] === "genks" ? "Kickstarter edition" : ramEd[h] === "gen" ? "Genesis edition" : "Single") + (base ? " · Foil option" : "");
   root.innerHTML = `<div class="scrim" data-close></div>
   <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
     <div class="drawer-top"><span class="eyebrow">${esc(SETS[c.set])}</span><button class="icon-btn" data-close aria-label="Close">${ICON.close}</button></div>
@@ -642,8 +682,11 @@ function renderDetail(refresh) {
       <div style="min-width:0">
         ${c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span>` : ""}
         <div class="detail-title">${esc(c.name)}</div>
-        <dl class="kv"><dt>Number</dt><dd class="num">${esc(code(c))}${c.set === "GEN" ? " / 255" : ""}</dd>
-          <dt>Set</dt><dd>${esc(SETS[c.set])}</dd><dt>Printing</dt><dd>${esc(VARIANT_LABEL[c.variant])}</dd>
+        <dl class="kv"><dt>Number</dt><dd class="num">${esc(subLine(c).split(" • ").pop())}</dd>
+          <dt>Set</dt><dd>${esc(SETS[c.set])}</dd>
+          ${c.rarity ? `<dt>Rarity</dt><dd>${esc(c.rarity)}${c.iconic ? " · Iconic" : ""}</dd>` : ""}
+          ${c.type ? `<dt>Type</dt><dd>${esc(c.type)}${c.faction ? " · " + esc(c.faction) : ""}</dd>` : ""}
+          <dt>Printing</dt><dd>${esc(c.finish || VARIANT_LABEL[c.variant])}</dd>
           <dt>Market</dt><dd class="num">${marketPrice(c.id) != null ? money(marketPrice(c.id)) + " <span style='color:var(--muted)'>(lowest store)</span>" : "—"}</dd></dl>
         ${siblings.length > 1 ? `<div class="printings">${siblings.map(s => `<button class="chip" data-open="${esc(s.id)}" aria-pressed="${s.id === c.id}">${esc(VARIANT_LABEL[s.variant])}${S.owned[s.id]?.qty ? " ×" + S.owned[s.id].qty : ""}</button>`).join("")}</div>` : ""}
       </div>
@@ -665,8 +708,8 @@ function renderDetail(refresh) {
     <section>
       <div class="section-title"><h2>Where to buy</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${ramLinks.length || p.ram != null ? storeRow("RAM Channel", ramLinks.length > 1 ? `${ramLinks.length} listings` : "Single", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
-        ${ramLinks.slice(1).map(h => storeRow("RAM Channel", "Other listing", null, RAM + h)).join("")}
+        ${ramLinks.length || p.ram != null ? storeRow("RAM Channel", ramLinks.length > 1 ? `Lowest of ${ramLinks.length} listings` : edLabel(ramLinks[0]), p.ram, null, p.ramAvail) : ""}
+        ${ramLinks.length > 1 ? ramLinks.map(h => storeRow("RAM Channel", edLabel(h), null, RAM + h)).join("") : ramLinks.length ? storeRow("RAM Channel", "Open listing", null, RAM + ramLinks[0]) : ""}
         ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "Single", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : ""}
         ${!ramLinks.length && !elderLinks.length ? `<p class="chart-note">No store listing found for this item.</p>` : ""}
       </div>
@@ -707,9 +750,13 @@ document.addEventListener("click", e => {
   if (add) { e.stopPropagation(); const id = add.dataset.add, o = S.owned[id] || { qty: 0, cond: "NM" };
     saveOwned(id, { ...o, qty: (o.qty || 0) + 1, added: o.added || today() }); toast(`Added ${S.byId[id].name}`); softRender(); return; }
   if (t.closest("[data-close]")) return closeDetail();
+  const setLink = t.closest("[data-set]");
+  if (setLink) { e.stopPropagation(); S.browse.set = setLink.dataset.set; S.browse.variant = "all"; S.browse.shown = PAGE; closeDetail(); if (location.hash === "#browse") render(); else location.hash = "browse"; return; }
+  const vt = t.closest("[data-cview]");
+  if (vt) { S.coll.view = vt.dataset.cview; try { localStorage.setItem("nsv-cview", S.coll.view); } catch {} render(); return; }
   const op = t.closest("[data-open]"); if (op) return openDetail(op.dataset.open);
   const bf = t.closest("[data-bf]");
-  if (bf) { S.browse[bf.dataset.bf] = bf.dataset.val; if (bf.dataset.bf === "set") S.browse.variant = "all"; S.browse.shown = PAGE; render(); return; }
+  if (bf) { S.browse[bf.dataset.bf] = bf.dataset.val; if (bf.dataset.bf === "set") { S.browse.variant = "all"; S.browse.rarity = "all"; } S.browse.shown = PAGE; render(); return; }
   if (t.closest("#more")) { S.browse.shown += PAGE * 2; render(); return; }
   const cs = t.closest("[data-cs]");
   if (cs) { const k = cs.dataset.cs; S.coll.dir = S.coll.sort === k ? -S.coll.dir : (k === "name" || k === "num" ? 1 : -1); S.coll.sort = k; render(); return; }
@@ -726,6 +773,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "import-file") { const f = e.target.files[0]; if (f) importBackup(f); e.target.value = ""; return; }
   if (e.target.id === "sort") { S.browse.sort = e.target.value; render(); }
+  if (e.target.id === "rarity") { S.browse.rarity = e.target.value; S.browse.shown = PAGE; render(); }
   if (e.target.id === "f-cond") detailSave({ cond: e.target.value });
   if (e.target.id === "f-paid") detailSave({ paid: toNum(e.target.value) });
   if (e.target.id === "f-val") detailSave({ myValue: toNum(e.target.value) });
