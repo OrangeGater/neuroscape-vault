@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neuroscape Vault</title>
+<meta name="description" content="Track your Neuroscape TCG collection: portfolio value, set progress and store prices from RAM Channel and Elderwood.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h32v22l-10 10H0z' fill='%23F8021F'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='17' fill='white' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: app shell, left rail on desktop / bottom tab bar on phones; card grid + slide-in detail panel. RAM Channel palette, dark only. */
+:root {
+  --bg: #0a0a0d; --panel: #14141a; --panel-2: #1c1c24; --line: #2a2a35;
+  --text: #f5f5f7; --muted: #9a9aa3; --red: #F8021F; --red-dim: #3a0a12; --yellow: #FFD300; --yellow-dim: #3a3208;
+  --up: #3ddc97; --down: #ff5a6a;
+  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 6px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--f-body); }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--yellow); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.num, .money { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* shell */
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100%; }
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); height: calc(100vh - env(safe-area-inset-top, 0px)); border-right: 1px solid var(--line); background: var(--panel);
+  display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; padding-left: max(12px, env(safe-area-inset-left, 0px)); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; background: var(--red); color: #fff; font: 700 15px var(--f-display); clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%); }
+.brand-name { font: 700 17px/1.1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.brand-name small { display: block; font: 500 10px var(--f-mono); color: var(--muted); letter-spacing: .12em; }
+.nav-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r); background: none; color: var(--muted); cursor: pointer; text-align: left; font-weight: 500; text-decoration: none; }
+.nav-btn svg { width: 18px; height: 18px; flex: none; }
+.nav-btn:hover { background: var(--panel-2); color: var(--text); }
+.nav-btn[aria-current="page"] { background: var(--red-dim); color: var(--text); box-shadow: inset 3px 0 0 var(--red); }
+.nav-btn .count { margin-left: auto; font: 500 11px var(--f-mono); color: var(--muted); }
+.rail-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; display: grid; gap: 6px; }
+.sync-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: 1px; }
+.sync-dot.ok { background: var(--up); } .sync-dot.warn { background: var(--yellow); }
+
+main { min-width: 0; padding-block: 0 40px; }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.header-row { display: flex; align-items: center; gap: 12px; padding-block: 12px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+.rail-foot .link-btn { all: unset; cursor: pointer; color: var(--yellow); }
+.rail-foot .link-btn:hover { text-decoration: underline; }
+.spark { width: 100%; height: auto; display: block; }
+.search { flex: 1; min-width: 0; max-width: 520px; position: relative; }
+.search svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.search input { width: 100%; padding: 9px 12px 9px 36px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); outline: none; }
+.search input:focus { border-color: var(--yellow); }
+.view { padding-block: 24px 0; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1 { margin: 0; font: 700 26px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; text-wrap: balance; }
+h2 { margin: 0; font: 600 15px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.eyebrow { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); }
+.head-row { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+/* portfolio */
+.hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; min-width: 0; }
+.value-big { font: 600 40px/1 var(--f-mono); letter-spacing: -.02em; margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+.delta { font: 600 13px var(--f-mono); }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); } .delta.flat { color: var(--muted); }
+.chart { margin-top: 16px; width: 100%; height: auto; display: block; }
+.chart-note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; align-content: start; }
+.stat { background: var(--panel); padding: 16px; display: grid; gap: 4px; }
+.stat-label { font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.stat-val { font: 600 22px var(--f-mono); font-variant-numeric: tabular-nums; }
+.progress-list { display: grid; gap: 14px; }
+.progress-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.bar { grid-column: 1 / -1; height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--red); }
+.bar.foil i { background: var(--yellow); }
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.mini-list { display: grid; gap: 2px; margin: 12px -8px 0; }
+.mini { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: var(--r); background: none; border: 0; text-align: left; cursor: pointer; width: 100%; }
+.mini:hover { background: var(--panel-2); }
+.mini img { width: 36px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 3px; background: var(--panel-2); }
+.mini-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-sub { color: var(--muted); font: 500 11px var(--f-mono); }
+.notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--yellow-dim); background: color-mix(in srgb, var(--yellow) 6%, var(--panel)); border-radius: var(--r); font-size: 13px; color: var(--text); }
+.notice b { color: var(--yellow); }
+.empty { text-align: center; padding: 48px 16px; color: var(--muted); display: grid; gap: 12px; justify-items: center; }
+.empty h3 { margin: 0; color: var(--text); font: 600 18px var(--f-display); text-transform: uppercase; }
+
+/* filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.chip:hover { color: var(--text); border-color: #3a3a48; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.seg button { padding: 6px 12px; border: 0; background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
+.select { padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); font-size: 13px; }
+.spacer { flex: 1; }
+.result-count { color: var(--muted); font: 500 12px var(--f-mono); }
+
+/* card grid */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 16px; }
+.tile { position: relative; display: grid; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
+.tile-img { position: relative; aspect-ratio: 5 / 7; border-radius: 8px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); transition: transform .15s ease, border-color .15s ease; }
+.tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile:hover .tile-img { transform: translateY(-3px); border-color: #4a4a5a; }
+.tile.not-owned .tile-img img { filter: saturate(.35) brightness(.7); }
+.tile.not-owned:hover .tile-img img { filter: none; }
+.badge-qty { position: absolute; top: 6px; left: 6px; min-width: 26px; padding: 2px 7px; border-radius: 4px; background: var(--red); color: #fff; font: 700 12px var(--f-mono); text-align: center; }
+.badge-wish { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; background: rgba(10,10,13,.8); color: var(--yellow); }
+.badge-wish svg { width: 14px; height: 14px; }
+.quick-add { position: absolute; right: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 6px; border: 0; background: rgba(10,10,13,.85); color: var(--text); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.tile:hover .quick-add, .quick-add:focus-visible { opacity: 1; }
+.quick-add:hover { background: var(--red); }
+.quick-add svg { width: 16px; height: 16px; }
+@media (hover: none) { .quick-add { opacity: 1; } }
+.tile-meta { display: grid; gap: 2px; min-width: 0; padding: 0 2px; }
+.tile-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.tile-code { font: 500 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
+.tile-price { font: 600 13px var(--f-mono); }
+.tile-price.none { color: var(--muted); font-weight: 500; font-size: 11px; }
+.vchip { display: inline-block; padding: 1px 6px; border-radius: 3px; font: 700 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; vertical-align: 1px; }
+.vchip.foil { background: var(--yellow); color: #000; }
+.vchip.alt { background: var(--red); color: #fff; }
+.vchip.serialized { background: linear-gradient(90deg, var(--red), var(--yellow)); color: #000; }
+.vchip.promo { border: 1px solid var(--yellow); color: var(--yellow); }
+.vchip.sealed, .vchip.token { border: 1px solid var(--line); color: var(--muted); }
+.more-wrap { display: flex; justify-content: center; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-weight: 600; text-decoration: none; font-size: 13px; }
+.btn:hover { border-color: #4a4a5a; }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.primary:hover { background: #ff2a42; }
+.btn.ghost { background: none; }
+.btn svg { width: 16px; height: 16px; }
+
+/* list (collection) */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; background: var(--panel); position: sticky; top: 0; }
+th button { all: unset; cursor: pointer; } th button:hover { color: var(--text); }
+td.r, th.r { text-align: right; }
+tbody tr { cursor: pointer; } tbody tr:hover td { background: var(--panel); }
+tbody tr:last-child td { border-bottom: 0; }
+.cell-card { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cell-card img { width: 30px; aspect-ratio: 5/7; object-fit: cover; border-radius: 3px; }
+
+/* detail drawer */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 40; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--panel); border-left: 1px solid var(--line); z-index: 41; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) max(24px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 28px) 24px; display: grid; gap: 20px; align-content: start; animation: slide .18s ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: .6; } }
+.drawer-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
+.icon-btn svg { width: 18px; height: 18px; }
+.detail-head { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; }
+.detail-head img { width: 100%; aspect-ratio: 5/7; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); }
+.detail-title { font: 700 22px/1.15 var(--f-display); margin: 6px 0 8px; text-transform: uppercase; text-wrap: balance; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.printings { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.stores { display: grid; gap: 8px; }
+.store { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 14px; background: var(--panel-2); border-radius: var(--r); border: 1px solid var(--line); }
+.store-name { font-weight: 600; } .store-sub { color: var(--muted); font-size: 12px; }
+.store .money { font-size: 15px; }
+.store .muted { color: var(--muted); font-size: 12px; }
+.own-box { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.stepper button { width: 40px; height: 40px; border: 0; background: var(--panel-2); cursor: pointer; font: 600 18px var(--f-mono); }
+.stepper button:hover { background: var(--red); color: #fff; }
+.stepper output { min-width: 52px; text-align: center; font: 600 18px var(--f-mono); }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+.field input, .field select, .field textarea { width: 100%; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); outline: none; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--yellow); }
+.own-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.saved { font: 500 12px var(--f-mono); color: var(--muted); }
+.wish-toggle[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); translate: -50% 0; z-index: 60; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--r); font-weight: 600; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+
+/* mobile */
+.tabbar { display: none; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .rail { display: none; }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--panel); border-top: 1px solid var(--line);
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 6px) max(8px, env(safe-area-inset-left, 0px)); }
+  .tabbar .nav-btn { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 4px; text-align: center; justify-content: center; }
+  .tabbar .nav-btn[aria-current="page"] { box-shadow: inset 0 2px 0 var(--red); background: none; color: var(--text); }
+  .tabbar .nav-btn .count { display: none; }
+  main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 80px); }
+  .header-row { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .view { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-top: 16px; gap: 18px; }
+  .hero, .two-col { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+  .value-big { font-size: 32px; }
+  .mobile-brand { display: flex !important; }
+}
+.mobile-brand { display: none; align-items: center; gap: 8px; }
+@media (max-width: 520px) {
+  .detail-head { grid-template-columns: 120px minmax(0, 1fr); gap: 14px; }
+  .fields { grid-template-columns: 1fr 1fr; }
+  .drawer { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <div class="brand"><span class="brand-mark">N</span><span class="brand-name">Neuroscape<small>Vault · Genesis</small></span></div>
+    <a class="nav-btn" href="#portfolio" data-route="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Portfolio</a>
+    <a class="nav-btn" href="#collection" data-route="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="13" height="17" rx="2"/><path d="M8 4V3h11a2 2 0 0 1 2 2v13h-1"/></svg>Collection<span class="count" data-count="owned"></span></a>
+    <a class="nav-btn" href="#browse" data-route="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Card Database<span class="count" data-count="all"></span></a>
+    <a class="nav-btn" href="#wishlist" data-route="wishlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Wishlist<span class="count" data-count="wish"></span></a>
+    <div class="rail-foot">
+      <div><span class="sync-dot" id="sync-dot"></span><span id="sync-text">Loading…</span></div>
+      <div><button class="link-btn" id="export">Export backup</button> · <button class="link-btn" id="import">Import</button></div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <div id="price-date">Prices: not loaded yet</div>
+      <div>Sources: <a href="https://www.ramchannel.com/collections/neuroscape-singles" target="_blank" rel="noopener">RAM Channel</a> · <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a></div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="topbar">
+      <div class="header-row">
+        <span class="mobile-brand"><span class="brand-mark">N</span></span>
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Search cards by name or number (e.g. Nova, 013)" autocomplete="off"></label>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <a class="nav-btn" href="#portfolio" data-route="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Portfolio</a>
+  <a class="nav-btn" href="#collection" data-route="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="13" height="17" rx="2"/><path d="M8 4V3h11a2 2 0 0 1 2 2v13h-1"/></svg>Collection</a>
+  <a class="nav-btn" href="#browse" data-route="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Cards</a>
+  <a class="nav-btn" href="#wishlist" data-route="wishlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Wishlist</a>
+</nav>
+
+<div id="drawer-root"></div>
+<div id="toast-root"></div>
+
+<script>
+(() => {
+const SETS = { GEN: "Genesis Unlimited", PRM: "Promos", TKN: "Tokens", SLD: "Sealed" };
+const VARIANT_LABEL = { normal: "Normal", foil: "Foil", alt: "Alt Art", serialized: "Serialized", promo: "Promo", token: "Token", sealed: "Sealed" };
+const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG"];
+const RAM = "https://www.ramchannel.com/products/";
+const ELDER = "https://elderwoodscc.com/products/";
+const PAGE = 60;
+const ICON = {
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+};
+
+const S = {
+  catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null,
+  route: "portfolio", q: "",
+  browse: { set: "GEN", variant: "all", own: "all", sort: "num", shown: PAGE },
+  coll: { sort: "value", dir: -1 },
+  detail: null,
+};
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = v => v == null || isNaN(v) ? "—" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const today = () => new Date().toISOString().slice(0, 10);
+const code = c => c.set === "GEN" ? `GEN ${String(c.num).padStart(3, "0")}` : c.set === "PRM" ? `PRM ${c.code || c.num}` : SETS[c.set];
+const isEmpty = o => !o || (!(o.qty > 0) && !o.wish);
+const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
+function marketPrice(id) {
+  const p = S.prices[id]; if (!p) return null;
+  const vals = [p.ram, p.elder].filter(v => typeof v === "number" && v > 0);
+  return vals.length ? Math.min(...vals) : null;
+}
+function unitValue(id) {
+  const m = marketPrice(id); if (m != null) return m;
+  const o = S.owned[id]; if (!o) return null;
+  return o.myValue ?? o.paid ?? null;
+}
+function toast(msg) {
+  const r = $("#toast-root"); r.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`;
+  clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = "", 2200);
+}
+
+/* ---------- storage ---------- */
+const LS_KEY = "nsv-owned-v1", LS_HIST = "nsv-history-v1";
+function lsGet(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+let storageOk = true;
+function persist() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S.owned)); localStorage.setItem(LS_HIST, JSON.stringify(S.history)); storageOk = true; }
+  catch { if (storageOk) toast("This browser isn't saving changes. Export a backup before closing the tab."); storageOk = false; }
+  setSync();
+}
+function saveOwned(id, data) {
+  const clean = { ...data, updated: Date.now() };
+  if (isEmpty(clean)) delete S.owned[id]; else S.owned[id] = clean;
+  persist();
+  scheduleHistory();
+  renderCounts();
+}
+let histTimer;
+function scheduleHistory() {
+  clearTimeout(histTimer);
+  histTimer = setTimeout(() => {
+    const t = totals(); const d = today();
+    const pts = S.history.filter(p => p[0] !== d);
+    pts.push([d, +t.value.toFixed(2), +t.cost.toFixed(2)]);
+    S.history = pts.slice(-730);
+    persist();
+    if (S.route === "portfolio") render();
+  }, 1200);
+}
+function setSync() {
+  const n = Object.keys(S.owned).length;
+  $("#sync-dot").className = "sync-dot " + (storageOk ? "ok" : "warn");
+  $("#sync-text").textContent = storageOk ? (n ? "Saved in this browser" : "Ready: saves in this browser") : "Not saving: export a backup";
+}
+
+function loadLocal() {
+  S.owned = lsGet(LS_KEY, {}); S.history = lsGet(LS_HIST, []);
+  setSync();
+}
+// Prices are refreshed daily by the GitHub Action (scripts/update_prices.py).
+function loadPrices() {
+  const bust = "?v=" + Date.now().toString(36).slice(0, -4);
+  fetch("data/prices.json" + bust).then(r => r.ok ? r.json() : null).then(p => {
+    if (!p || !p.cards) return;
+    S.prices = p.cards; S.priceUpdated = p.updated || null;
+    $("#price-date").textContent = p.updated ? `Prices updated ${p.updated.slice(0, 10)}` : "Prices: not loaded yet";
+    softRender();
+  }).catch(() => {});
+  fetch("data/price-history.json" + bust).then(r => r.ok ? r.json() : null).then(h => {
+    if (h) { S.priceHistory = h; if (S.detail) renderDetail(true); }
+  }).catch(() => {});
+}
+
+/* ---------- backup ---------- */
+function exportBackup() {
+  const body = JSON.stringify({ app: "neuroscape-vault", version: 1, exported: new Date().toISOString(), owned: S.owned, history: S.history }, null, 1);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));
+  a.download = `neuroscape-vault-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("Backup downloaded");
+}
+function importBackup(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(r.result);
+      if (!j || typeof j.owned !== "object") throw new Error("not a backup");
+      let n = 0;
+      for (const [id, o] of Object.entries(j.owned)) {
+        if (!S.byId[id] || typeof o !== "object") continue;
+        S.owned[id] = { qty: Math.max(0, parseInt(o.qty) || 0), wish: !!o.wish, cond: CONDITIONS.includes(o.cond) ? o.cond : "NM",
+          paid: toNum(o.paid), myValue: toNum(o.myValue), notes: String(o.notes || "").slice(0, 500), added: o.added || null, updated: o.updated || Date.now() };
+        if (isEmpty(S.owned[id])) delete S.owned[id]; else n++;
+      }
+      if (Array.isArray(j.history)) {
+        const map = new Map(S.history.map(p => [p[0], p]));
+        j.history.forEach(p => { if (Array.isArray(p) && /^\d{4}-\d\d-\d\d$/.test(p[0])) map.set(p[0], [p[0], +p[1] || 0, +p[2] || 0]); });
+        S.history = [...map.values()].sort((a, b) => a[0].localeCompare(b[0])).slice(-730);
+      }
+      persist(); render(); renderCounts(); toast(`Imported ${n} cards`);
+    } catch { toast("That file isn't a Neuroscape Vault backup."); }
+  };
+  r.readAsText(file);
+}
+
+/* ---------- derived ---------- */
+function totals() {
+  let value = 0, cost = 0, count = 0, unique = 0, priced = 0;
+  for (const [id, o] of Object.entries(S.owned)) {
+    if (!(o.qty > 0) || !S.byId[id]) continue;
+    unique++; count += o.qty;
+    const v = unitValue(id); if (v != null) { value += v * o.qty; priced++; }
+    if (o.paid != null) cost += o.paid * o.qty;
+  }
+  return { value, cost, count, unique, priced };
+}
+function ownedList() { return Object.keys(S.owned).filter(id => S.owned[id].qty > 0 && S.byId[id]).map(id => S.byId[id]); }
+function wishList() { return Object.keys(S.owned).filter(id => S.owned[id].wish && S.byId[id]).map(id => S.byId[id]); }
+function matchesQuery(c, q) {
+  if (!q) return true;
+  q = q.toLowerCase().trim();
+  const n = String(c.num).padStart(3, "0");
+  return c.name.toLowerCase().includes(q) || n === q.padStart(3, "0") || code(c).toLowerCase().includes(q) || (VARIANT_LABEL[c.variant] || "").toLowerCase() === q;
+}
+
+/* ---------- rendering ---------- */
+function renderCounts() {
+  const own = ownedList().reduce((a, c) => a + S.owned[c.id].qty, 0);
+  document.querySelectorAll('[data-count="owned"]').forEach(e => e.textContent = own || "");
+  document.querySelectorAll('[data-count="all"]').forEach(e => e.textContent = S.catalog.length || "");
+  document.querySelectorAll('[data-count="wish"]').forEach(e => e.textContent = wishList().length || "");
+}
+function setNav() {
+  document.querySelectorAll("[data-route]").forEach(a => { if (a.dataset.route === S.route) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+}
+let renderQueued = false;
+function softRender() {
+  if (renderQueued) return; renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    const active = document.activeElement;
+    if (active && active.closest && active.closest("#view") && active.matches("input,select,textarea")) { renderCounts(); return; }
+    render(); renderCounts(); if (S.detail) renderDetail(true);
+  });
+}
+function render() {
+  setNav();
+  const v = $("#view");
+  if (!S.catalog.length) { v.innerHTML = `<div class="empty"><h3>Loading the card database…</h3></div>`; return; }
+  if (S.route === "browse") v.innerHTML = viewBrowse();
+  else if (S.route === "collection") v.innerHTML = viewCollection();
+  else if (S.route === "wishlist") v.innerHTML = viewWishlist();
+  else v.innerHTML = viewPortfolio();
+  if (S.route === "portfolio") drawChart();
+}
+
+function tile(c) {
+  const o = S.owned[c.id], qty = o?.qty || 0, mp = marketPrice(c.id);
+  const vchip = c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span> ` : "";
+  return `<div class="tile ${qty ? "" : "not-owned"}" data-open="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.name)} ${esc(code(c))}">
+    <div class="tile-img">${c.img ? `<img loading="lazy" src="${esc(c.img)}" alt="">` : ""}
+      ${qty ? `<span class="badge-qty">×${qty}</span>` : ""}
+      ${o?.wish ? `<span class="badge-wish" title="On wishlist">${ICON.star}</span>` : ""}
+      <button class="quick-add" data-add="${esc(c.id)}" aria-label="Add one ${esc(c.name)}" title="Add one">${ICON.plus}</button>
+    </div>
+    <div class="tile-meta">
+      <div class="tile-name">${esc(c.name)}</div>
+      <div class="tile-row"><span class="tile-code">${vchip}${esc(code(c))}</span>
+        ${mp != null ? `<span class="tile-price">${money(mp)}</span>` : `<span class="tile-price none">no price</span>`}</div>
+    </div></div>`;
+}
+
+function viewPortfolio() {
+  const t = totals();
+  const owned = ownedList();
+  const pts = S.history;
+  const prev = pts.length > 1 ? pts[pts.length - 2][1] : null;
+  const change = prev != null ? t.value - prev : null;
+  const gain = t.cost ? t.value - t.cost : null;
+  const anyPrices = Object.keys(S.prices).length > 0;
+  const dcls = x => x == null || Math.abs(x) < .005 ? "flat" : x > 0 ? "up" : "down";
+  const sign = x => x > 0 ? "+" : x < 0 ? "−" : "";
+
+  const genNormals = S.catalog.filter(c => c.set === "GEN" && c.variant === "normal");
+  const genFoils = S.catalog.filter(c => c.set === "GEN" && c.variant !== "normal");
+  const promos = S.catalog.filter(c => c.set === "PRM");
+  const has = list => list.filter(c => S.owned[c.id]?.qty > 0).length;
+  const prog = (label, list, cls = "") => { const h = has(list), n = list.length, pct = n ? h / n * 100 : 0;
+    return `<div class="progress-row"><span>${label}</span><span class="num">${h} / ${n} · ${pct.toFixed(0)}%</span><div class="bar ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`; };
+
+  const top = owned.slice().sort((a, b) => (unitValue(b.id) || 0) * S.owned[b.id].qty - (unitValue(a.id) || 0) * S.owned[a.id].qty).slice(0, 6);
+  const recent = owned.slice().sort((a, b) => (S.owned[b.id].updated || 0) - (S.owned[a.id].updated || 0)).slice(0, 6);
+  const mini = c => { const o = S.owned[c.id], v = unitValue(c.id);
+    return `<button class="mini" data-open="${esc(c.id)}"><img src="${esc(c.img || "")}" alt="" loading="lazy">
+      <span style="min-width:0"><div class="mini-name">${esc(c.name)}</div><div class="mini-sub">${esc(code(c))}${c.variant !== "normal" ? " · " + esc(VARIANT_LABEL[c.variant]) : ""} · ×${o.qty}</div></span>
+      <span class="num">${v != null ? money(v * o.qty) : "—"}</span></button>`; };
+
+  if (!owned.length) {
+    return `<div class="head-row"><div><div class="eyebrow">Portfolio</div><h1>Your Neuroscape collection</h1></div></div>
+    <div class="panel empty"><h3>No cards yet</h3><p>Open the card database, find a card, and press <b>+</b> to add it. Your total value and set progress show up here.</p>
+    <a class="btn primary" href="#browse">Browse ${S.catalog.length} cards</a></div>
+    ${anyPrices ? "" : priceNotice()}`;
+  }
+  return `<div class="head-row"><div><div class="eyebrow">Portfolio</div><h1>Your Neuroscape collection</h1></div>
+      <a class="btn primary" href="#browse">${ICON.plus} Add cards</a></div>
+    ${anyPrices ? "" : priceNotice()}
+    <section class="hero">
+      <div class="panel">
+        <h2>Collection value</h2>
+        <div class="value-big">${money(t.value)}</div>
+        <div class="delta ${dcls(change)}">${change == null ? "First day tracked" : `${sign(change)}${money(Math.abs(change)).slice(0)} since ${esc(pts[pts.length - 2][0])}`}</div>
+        <svg class="chart" id="chart" viewBox="0 0 640 200" role="img" aria-label="Collection value over time"></svg>
+        <div class="chart-note" id="chart-note"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Cards</span><span class="stat-val">${t.count}</span></div>
+        <div class="stat"><span class="stat-label">Unique</span><span class="stat-val">${t.unique}</span></div>
+        <div class="stat"><span class="stat-label">Cost basis</span><span class="stat-val">${t.cost ? money(t.cost) : "—"}</span></div>
+        <div class="stat"><span class="stat-label">Gain / loss</span><span class="stat-val delta ${dcls(gain)}" style="font-size:22px">${gain == null ? "—" : sign(gain) + money(Math.abs(gain))}</span></div>
+        <div class="stat" style="grid-column:1/-1"><span class="stat-label">Priced cards</span><span class="num" style="color:var(--muted);font-size:12px">${t.priced} of ${t.unique} owned cards have a store price or your own value</span></div>
+      </div>
+    </section>
+    <section class="panel"><div class="section-title"><h2>Set progress</h2></div>
+      <div class="progress-list">${prog("Genesis Unlimited · base", genNormals)}${prog("Genesis Unlimited · foils & alt arts", genFoils, "foil")}${prog("Promos", promos, "foil")}</div></section>
+    <section class="two-col">
+      <div class="panel"><h2>Most valuable</h2><div class="mini-list">${top.map(mini).join("")}</div></div>
+      <div class="panel"><h2>Recently changed</h2><div class="mini-list">${recent.map(mini).join("")}</div></div>
+    </section>`;
+}
+function priceNotice() {
+  return `<div class="notice"><div><b>Store prices haven't been fetched yet.</b> They update once a day from RAM Channel and Elderwood. Until then, values use the price you paid or your own value for each card. Every card links to both stores so you can check a live price.</div></div>`;
+}
+function drawChart() {
+  const svg = $("#chart"); if (!svg) return;
+  const pts = S.history.map(p => ({ d: p[0], v: p[1] }));
+  const note = $("#chart-note");
+  const W = 640, H = 200, L = 52, R = 12, T = 12, B = 26;
+  if (pts.length < 2) {
+    svg.innerHTML = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/><text x="${W / 2}" y="${H / 2}" fill="var(--muted)" font-size="13" text-anchor="middle" font-family="Inter, sans-serif">Your value history starts today</text>`;
+    note.textContent = "Each day you update your collection adds a point to this chart.";
+    return;
+  }
+  note.textContent = "";
+  const vs = pts.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (hi - lo < 1) { hi += 1; lo = Math.max(0, lo - 1); }
+  const pad = (hi - lo) * .1; lo = Math.max(0, lo - pad); hi += pad;
+  const x = i => L + (W - L - R) * (i / (pts.length - 1));
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const ticks = [0, .5, 1].map(f => lo + (hi - lo) * f);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+  const area = `${line}L${x(pts.length - 1).toFixed(1)},${H - B}L${L},${H - B}Z`;
+  const last = pts[pts.length - 1];
+  const fmt = v => v >= 1000 ? "$" + (v / 1000).toFixed(1) + "k" : "$" + v.toFixed(0);
+  svg.innerHTML = `<defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--red)" stop-opacity=".35"/><stop offset="1" stop-color="var(--red)" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${L - 8}" y="${(y(t) + 4).toFixed(1)}" fill="var(--muted)" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${fmt(t)}</text>`).join("")}
+    <path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="var(--red)" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="${x(pts.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4.5" fill="var(--yellow)" stroke="var(--bg)" stroke-width="2"/>
+    <text x="${L}" y="${H - 6}" fill="var(--muted)" font-size="11" font-family="JetBrains Mono, monospace">${esc(pts[0].d)}</text>
+    <text x="${W - R}" y="${H - 6}" fill="var(--muted)" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${esc(last.d)}</text>`;
+}
+
+function browseList() {
+  const b = S.browse;
+  let list = S.catalog.filter(c => {
+    if (b.set !== "all" && c.set !== b.set) return false;
+    if (b.variant === "normal" && c.variant !== "normal") return false;
+    if (b.variant === "special" && (c.variant === "normal")) return false;
+    const q = S.owned[c.id]?.qty > 0;
+    if (b.own === "owned" && !q) return false;
+    if (b.own === "missing" && q) return false;
+    return matchesQuery(c, S.q);
+  });
+  const by = { num: (a, z) => a.num - z.num || a.id.localeCompare(z.id), name: (a, z) => a.name.localeCompare(z.name),
+    high: (a, z) => (marketPrice(z.id) ?? -1) - (marketPrice(a.id) ?? -1), low: (a, z) => (marketPrice(a.id) ?? 1e9) - (marketPrice(z.id) ?? 1e9) }[b.sort];
+  if (b.set === "all" && b.sort === "num") { const o = { GEN: 0, PRM: 1, TKN: 2, SLD: 3 }; list.sort((a, z) => o[a.set] - o[z.set] || by(a, z)); }
+  else list.sort(by);
+  return list;
+}
+function viewBrowse() {
+  const b = S.browse, list = browseList();
+  const chip = (key, val, label) => `<button class="chip" data-bf="${key}" data-val="${val}" aria-pressed="${b[key] === val}">${label}</button>`;
+  const seg = (key, val, label) => `<button data-bf="${key}" data-val="${val}" aria-pressed="${b[key] === val}">${label}</button>`;
+  return `<div class="head-row"><div><div class="eyebrow">Card database</div><h1>${b.set === "all" ? "All products" : esc(SETS[b.set])}</h1></div></div>
+    <div class="filters">
+      ${chip("set", "GEN", "Genesis Unlimited")}${chip("set", "PRM", "Promos")}${chip("set", "TKN", "Tokens")}${chip("set", "SLD", "Sealed")}${chip("set", "all", "Everything")}
+    </div>
+    <div class="filters">
+      ${b.set === "GEN" ? `<div class="seg">${seg("variant", "all", "All printings")}${seg("variant", "normal", "Normal")}${seg("variant", "special", "Foil & alt")}</div>` : ""}
+      <div class="seg">${seg("own", "all", "All")}${seg("own", "owned", "Owned")}${seg("own", "missing", "Missing")}</div>
+      <span class="spacer"></span>
+      <span class="result-count">${list.length} results</span>
+      <select class="select" id="sort" aria-label="Sort">
+        <option value="num" ${b.sort === "num" ? "selected" : ""}>Card number</option>
+        <option value="name" ${b.sort === "name" ? "selected" : ""}>Name A–Z</option>
+        <option value="high" ${b.sort === "high" ? "selected" : ""}>Price: high to low</option>
+        <option value="low" ${b.sort === "low" ? "selected" : ""}>Price: low to high</option>
+      </select>
+    </div>
+    ${list.length ? `<div class="grid">${list.slice(0, b.shown).map(tile).join("")}</div>
+      ${list.length > b.shown ? `<div class="more-wrap"><button class="btn" id="more">Show more (${list.length - b.shown} left)</button></div>` : ""}`
+      : `<div class="empty"><h3>No cards match</h3><p>Try a different name or number, or switch the filters above.</p></div>`}`;
+}
+
+function viewCollection() {
+  let list = ownedList().filter(c => matchesQuery(c, S.q));
+  if (!ownedList().length) return `<div class="head-row"><div><div class="eyebrow">Collection</div><h1>My cards</h1></div></div>
+    <div class="panel empty"><h3>Your binder is empty</h3><p>Add cards from the card database. Each one keeps its quantity, condition and what you paid.</p><a class="btn primary" href="#browse">Browse cards</a></div>`;
+  const { sort, dir } = S.coll;
+  const key = { name: c => c.name, num: c => c.set + String(c.num).padStart(4, "0") + c.id, qty: c => S.owned[c.id].qty, price: c => unitValue(c.id) ?? -1,
+    value: c => (unitValue(c.id) ?? 0) * S.owned[c.id].qty, paid: c => S.owned[c.id].paid ?? -1 }[sort];
+  list.sort((a, z) => { const A = key(a), Z = key(z); return (typeof A === "string" ? A.localeCompare(Z) : A - Z) * dir; });
+  const th = (k, label, cls = "") => `<th class="${cls}"><button data-cs="${k}">${label}${sort === k ? (dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  const t = totals();
+  return `<div class="head-row"><div><div class="eyebrow">Collection</div><h1>My cards</h1></div>
+      <div class="num" style="color:var(--muted)">${t.count} cards · ${money(t.value)}</div></div>
+    <div class="table-wrap"><table>
+      <thead><tr>${th("name", "Card")}${th("num", "Number")}<th>Cond.</th>${th("qty", "Qty", "r")}${th("paid", "Paid ea.", "r")}${th("price", "Value ea.", "r")}${th("value", "Total", "r")}<th class="r">Gain</th></tr></thead>
+      <tbody>${list.map(c => { const o = S.owned[c.id], v = unitValue(c.id), g = v != null && o.paid != null ? (v - o.paid) * o.qty : null;
+        return `<tr data-open="${esc(c.id)}"><td><div class="cell-card"><img src="${esc(c.img || "")}" alt="" loading="lazy"><span>${esc(c.name)} ${c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span>` : ""}</span></div></td>
+          <td class="num">${esc(code(c))}</td><td>${esc(o.cond || "NM")}</td><td class="r num">${o.qty}</td><td class="r num">${money(o.paid)}</td>
+          <td class="r num">${money(v)}${marketPrice(c.id) == null && v != null ? ' <span title="Your own value" style="color:var(--muted)">*</span>' : ""}</td>
+          <td class="r num">${v != null ? money(v * o.qty) : "—"}</td>
+          <td class="r num delta ${g == null || Math.abs(g) < .005 ? "flat" : g > 0 ? "up" : "down"}">${g == null ? "—" : (g > 0 ? "+" : g < 0 ? "−" : "") + money(Math.abs(g))}</td></tr>`; }).join("")}</tbody>
+    </table></div>
+    ${list.length ? "" : `<div class="empty"><p>No owned cards match “${esc(S.q)}”.</p></div>`}
+    <p class="chart-note">* Your own value, used until a store price is imported.</p>`;
+}
+
+function viewWishlist() {
+  const list = wishList().filter(c => matchesQuery(c, S.q)).sort((a, z) => a.num - z.num);
+  const cost = list.reduce((a, c) => a + (marketPrice(c.id) || 0), 0);
+  return `<div class="head-row"><div><div class="eyebrow">Wishlist</div><h1>Cards I want</h1></div>
+    ${list.length ? `<div class="num" style="color:var(--muted)">${list.length} cards${cost ? " · " + money(cost) + " at lowest store price" : ""}</div>` : ""}</div>
+    ${list.length ? `<div class="grid">${list.map(tile).join("")}</div>` : `<div class="panel empty"><h3>Nothing on your wishlist</h3><p>Open any card and press <b>Add to wishlist</b> to track cards you're hunting for.</p><a class="btn" href="#browse">Browse cards</a></div>`}`;
+}
+
+/* ---------- detail drawer ---------- */
+function openDetail(id) { S.detail = id; renderDetail(); }
+function closeDetail() { S.detail = null; $("#drawer-root").innerHTML = ""; }
+function renderDetail(refresh) {
+  const c = S.byId[S.detail]; if (!c) return closeDetail();
+  const root = $("#drawer-root");
+  if (refresh && root.contains(document.activeElement) && document.activeElement.matches("input,select,textarea")) return;
+  const o = S.owned[c.id] || {}, p = S.prices[c.id] || {};
+  const siblings = c.set === "GEN" ? S.catalog.filter(x => x.set === "GEN" && x.num === c.num) : [];
+  const storeRow = (name, sub, price, href, avail) => `<div class="store"><div style="min-width:0"><div class="store-name">${name}</div><div class="store-sub">${sub}</div></div>
+      ${typeof price === "number" ? `<span class="money">${money(price)}${avail === false ? ' <span class="muted">sold out</span>' : ""}</span>` : `<span class="muted">No price yet</span>`}
+      ${href ? `<a class="btn ghost" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open on ${name}">${ICON.ext}</a>` : `<span></span>`}</div>`;
+  const ramLinks = c.ram || [], elderLinks = c.elder || [];
+  root.innerHTML = `<div class="scrim" data-close></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
+    <div class="drawer-top"><span class="eyebrow">${esc(SETS[c.set])}</span><button class="icon-btn" data-close aria-label="Close">${ICON.close}</button></div>
+    <div class="detail-head">
+      ${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)} card art">` : "<div></div>"}
+      <div style="min-width:0">
+        ${c.variant !== "normal" ? `<span class="vchip ${esc(c.variant)}">${esc(VARIANT_LABEL[c.variant])}</span>` : ""}
+        <div class="detail-title">${esc(c.name)}</div>
+        <dl class="kv"><dt>Number</dt><dd class="num">${esc(code(c))}${c.set === "GEN" ? " / 255" : ""}</dd>
+          <dt>Set</dt><dd>${esc(SETS[c.set])}</dd><dt>Printing</dt><dd>${esc(VARIANT_LABEL[c.variant])}</dd>
+          <dt>Market</dt><dd class="num">${marketPrice(c.id) != null ? money(marketPrice(c.id)) + " <span style='color:var(--muted)'>(lowest store)</span>" : "—"}</dd></dl>
+        ${siblings.length > 1 ? `<div class="printings">${siblings.map(s => `<button class="chip" data-open="${esc(s.id)}" aria-pressed="${s.id === c.id}">${esc(VARIANT_LABEL[s.variant])}${S.owned[s.id]?.qty ? " ×" + S.owned[s.id].qty : ""}</button>`).join("")}</div>` : ""}
+      </div>
+    </div>
+    <section class="own-box">
+      <div class="own-row"><h2>In my collection</h2><span class="saved" id="saved-note">${o.updated ? "Saved" : ""}</span></div>
+      <div class="own-row">
+        <div class="stepper"><button data-step="-1" aria-label="Remove one">−</button><output id="qty-out">${o.qty || 0}</output><button data-step="1" aria-label="Add one">+</button></div>
+        <button class="btn wish-toggle" id="wish" aria-pressed="${!!o.wish}">${ICON.star} ${o.wish ? "On wishlist" : "Add to wishlist"}</button>
+      </div>
+      <div class="fields">
+        <div class="field"><label for="f-cond">Condition</label><select id="f-cond">${CONDITIONS.map(x => `<option ${(o.cond || "NM") === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+        <div class="field"><label for="f-paid">Paid each</label><input id="f-paid" inputmode="decimal" placeholder="$0.00" value="${o.paid != null ? esc(o.paid) : ""}"></div>
+        <div class="field"><label for="f-val">My value</label><input id="f-val" inputmode="decimal" placeholder="${marketPrice(c.id) != null ? esc(marketPrice(c.id).toFixed(2)) : "optional"}" value="${o.myValue != null ? esc(o.myValue) : ""}"></div>
+      </div>
+      <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" placeholder="Graded, signed, trade bait…">${esc(o.notes || "")}</textarea></div>
+    </section>
+    ${priceSpark(c.id)}
+    <section>
+      <div class="section-title"><h2>Where to buy</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
+      <div class="stores">
+        ${ramLinks.length || p.ram != null ? storeRow("RAM Channel", ramLinks.length > 1 ? `${ramLinks.length} listings` : "Single", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
+        ${ramLinks.slice(1).map(h => storeRow("RAM Channel", "Other listing", null, RAM + h)).join("")}
+        ${elderLinks.length || p.elder != null ? storeRow("Elderwood", "Single", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : ""}
+        ${!ramLinks.length && !elderLinks.length ? `<p class="chart-note">No store listing found for this item.</p>` : ""}
+      </div>
+    </section>
+  </aside>`;
+  if (!refresh) $(".drawer [data-close]", root)?.focus();
+}
+// Lowest-store-price history for one card, from data/price-history.json ({id: [[date, price], ...]}).
+function priceSpark(id) {
+  const raw = (S.priceHistory[id] || []).filter(p => typeof p[1] === "number");
+  if (raw.length < 2) return "";
+  const W = 480, H = 110, L = 44, R = 10, T = 10, B = 22;
+  const vs = raw.map(p => p[1]); let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (hi - lo < .05) { hi += .05; lo = Math.max(0, lo - .05); }
+  const x = i => L + (W - L - R) * i / (raw.length - 1), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const line = raw.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const first = raw[0][1], last = raw[raw.length - 1][1], ch = last - first;
+  return `<section><div class="section-title"><h2>Price history</h2><span class="delta ${Math.abs(ch) < .005 ? "flat" : ch > 0 ? "up" : "down"}">${ch > 0 ? "+" : ch < 0 ? "−" : ""}${money(Math.abs(ch))} since ${esc(raw[0][0])}</span></div>
+    <svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lowest store price over time">
+      ${[lo, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${L - 6}" y="${(y(t) + 4).toFixed(1)}" fill="var(--muted)" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${money(t)}</text>`).join("")}
+      <path d="${line}" fill="none" stroke="var(--yellow)" stroke-width="2"/>
+      <circle cx="${x(raw.length - 1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="4" fill="var(--yellow)" stroke="var(--panel)" stroke-width="2"/>
+      <text x="${L}" y="${H - 5}" fill="var(--muted)" font-size="11" font-family="JetBrains Mono, monospace">${esc(raw[0][0])}</text>
+      <text x="${W - R}" y="${H - 5}" fill="var(--muted)" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${esc(raw[raw.length - 1][0])}</text>
+    </svg></section>`;
+}
+function detailSave(patch, note = "Saved") {
+  const id = S.detail, o = { qty: 0, cond: "NM", ...(S.owned[id] || {}), ...patch };
+  if (o.qty > 0 && !o.added) o.added = today();
+  saveOwned(id, o);
+  const n = $("#saved-note"); if (n) n.textContent = note;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const t = e.target;
+  const add = t.closest("[data-add]");
+  if (add) { e.stopPropagation(); const id = add.dataset.add, o = S.owned[id] || { qty: 0, cond: "NM" };
+    saveOwned(id, { ...o, qty: (o.qty || 0) + 1, added: o.added || today() }); toast(`Added ${S.byId[id].name}`); softRender(); return; }
+  if (t.closest("[data-close]")) return closeDetail();
+  const op = t.closest("[data-open]"); if (op) return openDetail(op.dataset.open);
+  const bf = t.closest("[data-bf]");
+  if (bf) { S.browse[bf.dataset.bf] = bf.dataset.val; if (bf.dataset.bf === "set") S.browse.variant = "all"; S.browse.shown = PAGE; render(); return; }
+  if (t.closest("#more")) { S.browse.shown += PAGE * 2; render(); return; }
+  const cs = t.closest("[data-cs]");
+  if (cs) { const k = cs.dataset.cs; S.coll.dir = S.coll.sort === k ? -S.coll.dir : (k === "name" || k === "num" ? 1 : -1); S.coll.sort = k; render(); return; }
+  const st = t.closest("[data-step]");
+  if (st) { const o = S.owned[S.detail] || {}; const q = Math.max(0, (o.qty || 0) + Number(st.dataset.step)); detailSave({ qty: q }); $("#qty-out").textContent = q; softRender(); return; }
+  if (t.closest("#export")) { exportBackup(); return; }
+  if (t.closest("#import")) { $("#import-file").click(); return; }
+  if (t.closest("#wish")) { const w = !(S.owned[S.detail]?.wish); detailSave({ wish: w }); renderDetail(); softRender(); toast(w ? "Added to wishlist" : "Removed from wishlist"); return; }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.detail) closeDetail();
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".tile[data-open]")) { e.preventDefault(); openDetail(e.target.dataset.open); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "import-file") { const f = e.target.files[0]; if (f) importBackup(f); e.target.value = ""; return; }
+  if (e.target.id === "sort") { S.browse.sort = e.target.value; render(); }
+  if (e.target.id === "f-cond") detailSave({ cond: e.target.value });
+  if (e.target.id === "f-paid") detailSave({ paid: toNum(e.target.value) });
+  if (e.target.id === "f-val") detailSave({ myValue: toNum(e.target.value) });
+  if (e.target.id === "f-notes") detailSave({ notes: e.target.value.slice(0, 500) });
+});
+let qTimer;
+$("#q").addEventListener("input", e => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => {
+    S.q = e.target.value; S.browse.shown = PAGE;
+    if (S.q && S.route === "portfolio") { S.browse.set = "all"; location.hash = "browse"; return; }
+    render();
+  }, 150);
+});
+function route() {
+  const h = location.hash.replace("#", "");
+  S.route = ["portfolio", "collection", "browse", "wishlist"].includes(h) ? h : "portfolio";
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- boot ---------- */
+fetch("catalog.json").then(r => r.json()).then(list => {
+  S.catalog = list; list.forEach(c => S.byId[c.id] = c);
+  route(); renderCounts();
+}).catch(() => { $("#view").innerHTML = `<div class="empty"><h3>The card database didn't load</h3><p>Reload the page to try again.</p></div>`; });
+loadLocal();
+route();
+loadPrices();
+})();
+</script>
+</body>
+</html>

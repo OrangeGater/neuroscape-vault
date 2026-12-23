@@ -1,2 +1,24 @@
-# neuroscape-vault
-Collectr-style tracker for Neuroscape TCG cards, with daily prices from RAM Channel and Elderwood
+# Neuroscape Vault
+
+A Collectr-style collection tracker for the Neuroscape TCG (Genesis Unlimited, foils, alt arts, promos, tokens and sealed product). Styled in RAM Channel's colors.
+
+- **Portfolio**: total value, value-over-time chart, cost basis, gain/loss, set completion.
+- **Card database**: every card with art, search, filters, and links to RAM Channel and Elderwood listings.
+- **Collection / Wishlist**: quantity, condition, price paid, your own value, notes.
+- **Prices**: `data/prices.json` is refreshed daily by the *Update prices* GitHub Action, which reads each store's public Shopify product feed. A card's market price is its lowest current store price. Per-card price history is kept in `data/price-history.json`.
+
+Your collection is saved in your browser (localStorage). Use **Export backup** in the sidebar to keep a copy or move it to another device, and **Import** to load it.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The whole app (no build step) |
+| `catalog.json` | Card list, one record per line, built from the stores' product sitemaps |
+| `img/` | 300px WebP card thumbnails |
+| `data/` | Prices written by the Action |
+| `scripts/update_prices.py` | Price fetcher (Python standard library only) |
+
+Run the price update by hand from the repo's **Actions** tab → *Update prices* → **Run workflow**.
+
+Card images and names belong to Neuroscape, LLC. Prices and listings come from RAM Channel and Elderwood Strategy & Collectible Card Games.
