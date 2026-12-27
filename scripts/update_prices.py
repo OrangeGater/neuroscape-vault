@@ -153,6 +153,9 @@ def match_by_title(catalog, products, need_neuroscape):
             continue
         if re.search(r"\b(kickstarter|promo|proxy)\b", t):
             continue
+        # multi-card listings (playsets, lots) would look like one expensive card
+        if re.search(r"\b(playset|playsets|lot|lots|bundle|\d+ ?x|x ?\d+|set of \d+)\b", t):
+            continue
         padded = f" {t} "
         hits = [n for n in names if f" {n} " in padded]
         if not hits:
@@ -169,8 +172,8 @@ def match_by_title(catalog, products, need_neuroscape):
 
         def choose(variants):
             cs = [c for c in cards if c.get("variant") in variants]
-            if len(cs) > 1 and nums:
-                cs = [c for c in cs if c.get("num") in nums]
+            if nums:  # a card number in the title must be this card's number (e.g. Art Rare #257 isn't #013)
+                cs = [c for c in cs if not c.get("num") or c.get("num") in nums]
             return cs[0]["id"] if len(cs) == 1 else None
 
         if flag == "normal":
