@@ -196,6 +196,37 @@ tbody tr:last-child td { border-bottom: 0; }
 .wish-toggle[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); translate: -50% 0; z-index: 60; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--r); font-weight: 600; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 
+/* price sources panel (opens from the bottom-left corner) */
+.src-panel { position: fixed; left: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 41; width: min(460px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 60px rgba(0,0,0,.6); padding: 18px; display: grid; gap: 14px; animation: rise .16s ease-out; }
+@keyframes rise { from { transform: translateY(16px); opacity: .6; } }
+.src-panel h2 { margin: 0; font: 700 18px var(--f-display); text-transform: uppercase; }
+.src-panel h3 { margin: 0; font: 600 11px var(--f-mono); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.src-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.src-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); }
+.src-row.off { opacity: .55; }
+.src-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--red); margin: 0; }
+.src-name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.src-tag { font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: var(--red); color: #fff; }
+.src-tag.backup { background: none; border: 1px solid var(--line); color: var(--muted); }
+.src-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.src-sub a { color: var(--muted); } .src-sub .bad { color: var(--down); }
+.src-btns { display: flex; gap: 4px; }
+.src-btns button { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font: 600 14px var(--f-mono); color: var(--text); }
+.src-btns button:hover:not(:disabled) { border-color: var(--yellow); color: var(--yellow); }
+.src-btns button:disabled { opacity: .3; cursor: default; }
+.src-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: 8px; align-items: end; }
+.src-add .btn { padding: 8px 12px; }
+.src-save { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.src-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.src-status { font-size: 13px; color: var(--muted); margin: 0; }
+.src-status.err { color: var(--down); } .src-status.good { color: var(--up); }
+.src-panel .link-btn { all: unset; cursor: pointer; color: var(--yellow); font-size: 13px; }
+.src-panel .link-btn:hover { text-decoration: underline; }
+.src-fab { display: none; }
+@media (max-width: 520px) { .src-add { grid-template-columns: 1fr; } }
+
 /* mobile */
 .tabbar { display: none; }
 @media (max-width: 860px) {
@@ -213,6 +244,10 @@ tbody tr:last-child td { border-bottom: 0; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
   .value-big { font-size: 32px; }
   .mobile-brand { display: flex !important; }
+  .src-fab { display: grid; place-items: center; position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); z-index: 26;
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--yellow); cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  .src-fab svg { width: 20px; height: 20px; }
+  .src-panel { bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); max-height: calc(100vh - 100px); }
 }
 .mobile-brand { display: none; align-items: center; gap: 8px; }
 @media (max-width: 520px) {
@@ -237,7 +272,8 @@ tbody tr:last-child td { border-bottom: 0; }
       <div><button class="link-btn" id="export">Export backup</button> · <button class="link-btn" id="import">Import</button></div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
       <div id="price-date">Prices: not loaded yet</div>
-      <div>Prices from <a href="https://elderwoodscc.com/collections/neuroscape" target="_blank" rel="noopener">Elderwood</a>; <a href="https://www.ramchannel.com/collections/neuroscape-singles" target="_blank" rel="noopener">RAM Channel</a> when Elderwood is sold out</div>
+      <div id="src-line"></div>
+      <div><button class="link-btn" id="edit-sources">Edit price sources</button></div>
     </div>
   </nav>
 
@@ -260,7 +296,9 @@ tbody tr:last-child td { border-bottom: 0; }
   <a class="nav-btn" href="#wishlist" data-route="wishlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Wishlist</a>
 </nav>
 
+<button class="src-fab" id="src-fab" aria-label="Edit price sources" title="Edit price sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
 <div id="drawer-root"></div>
+<div id="sources-root"></div>
 <div id="toast-root"></div>
 
 <script>
@@ -280,6 +318,7 @@ const ICON = {
 
 const S = {
   catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null, promoPoints: {}, promoChecked: null, lastScan: null,
+  sources: null, priceMain: null, storeStats: null, srcDraft: null, srcStatus: null, ghToken: (() => { try { return localStorage.getItem("nsv-gh-token") || ""; } catch { return ""; } })(),
   route: "portfolio", q: "",
   browse: { set: "GEN", variant: "all", own: "all", rarity: "all", sort: "num", shown: PAGE },
   coll: { sort: "value", dir: -1, view: (() => { try { return localStorage.getItem("nsv-cview") || "grid"; } catch { return "grid"; } })() },
@@ -294,17 +333,42 @@ const today = () => new Date().toISOString().slice(0, 10);
 const code = c => c.set === "GEN" ? `GEN ${String(c.num).padStart(3, "0")}` : c.set === "PRM" ? `PRM ${c.code || c.num}` : SETS[c.set];
 const isEmpty = o => !o || (!(o.qty > 0) && !o.wish);
 const toNum = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
-// Price rule: Elderwood. When Elderwood is sold out, use RAM Channel's price instead.
-// (If RAM Channel doesn't list it either, keep Elderwood's sold-out price.) Not sold at Elderwood = no price.
+/* ---------- price sources (data/sources.json, edited in the bottom-left panel) ---------- */
+const DEFAULT_SOURCES = [
+  { key: "elder", name: "Elderwood", url: "https://elderwoodscc.com", collection: "neuroscape", on: true },
+  { key: "ram", name: "RAM Channel", url: "https://www.ramchannel.com", collection: "neuroscape-singles", on: true },
+];
+const storeList = () => S.sources || DEFAULT_SOURCES;
+const storeByKey = k => storeList().find(s => s.key === k);
+const storeName = k => storeByKey(k)?.name || S.storeStats?.[k]?.name || ({ elder: "Elderwood", ram: "RAM Channel" })[k] || k;
+const storeHome = s => s.url + (s.collection ? "/collections/" + s.collection : "");
+const mainKey = () => S.priceMain || storeList().find(s => s.on !== false)?.key || "elder";
+function productUrl(key, c, p) {
+  const s = storeByKey(key); if (!s) return null;
+  let h = p[key + "H"];
+  const base = c.variant === "foil" && c.set === "GEN" ? S.byId[c.id.slice(0, -1)] : null;
+  if (!h && key === "elder") h = (c.elder || [])[0];
+  if (!h && key === "ram") h = ((c.ram && c.ram.length ? c.ram : base?.ram) || [])[0];
+  return h ? s.url + "/products/" + h : null;
+}
+
+// Price rule (computed by scripts/update_prices.py): the top store that's on sets the price.
+// When it's sold out, the next store down is used. Not sold at the top store = no price.
+// Promos get an estimate: the median of every store's price plus eBay prices.
 const isPrice = v => typeof v === "number" && v > 0;
 function priceInfo(id) {
   const p = S.prices[id]; if (!p) return null;
-  // Promos: estimate = median of RAM Channel's price and other sites' prices (data/promo-estimates.json)
-  if (isPrice(p.est)) return { price: p.est, src: `estimate from ${p.estN} price${p.estN === 1 ? "" : "s"} (RAM Channel + eBay)`, label: `Estimated · ${p.estN} source${p.estN === 1 ? "" : "s"}`, cls: "est" };
-  if (!isPrice(p.elder)) return null;
-  if (p.elderAvail !== false) return { price: p.elder, src: "Elderwood", label: "Elderwood", cls: "" };
-  if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (Elderwood sold out)", label: "RAM Channel · Elderwood sold out", cls: "swap" };
-  return { price: p.elder, src: "Elderwood (sold out, not at RAM Channel)", label: "Elderwood · sold out", cls: "out" };
+  if (isPrice(p.est)) return { price: p.est, src: `estimate from ${p.estN} price${p.estN === 1 ? "" : "s"} (stores + eBay)`, label: `Estimated · ${p.estN} source${p.estN === 1 ? "" : "s"}`, cls: "est" };
+  if (!("p" in p) && isPrice(p.elder)) { // prices.json from before price sources were editable
+    if (p.elderAvail !== false) return { price: p.elder, src: "Elderwood", label: "Elderwood", cls: "" };
+    if (isPrice(p.ram)) return { price: p.ram, src: "RAM Channel (Elderwood sold out)", label: "RAM Channel · Elderwood sold out", cls: "swap" };
+    return { price: p.elder, src: "Elderwood (sold out)", label: "Elderwood · sold out", cls: "out" };
+  }
+  if (!isPrice(p.p)) return null;
+  const n = storeName(p.src), mn = storeName(mainKey());
+  if (p.mode === "fallback") return { price: p.p, src: `${n} (${mn} sold out)`, label: `${n} · ${mn} sold out`, cls: "swap" };
+  if (p.mode === "soldout") return { price: p.p, src: `${mn} (sold out everywhere)`, label: `${mn} · sold out`, cls: "out" };
+  return { price: p.p, src: n, label: n, cls: "" };
 }
 function marketPrice(id) { const i = priceInfo(id); return i ? i.price : null; }
 function unitValue(id) {
@@ -384,13 +448,23 @@ function loadPrices(recheck) {
   loadScanTime();
   fetch("data/prices.json" + bust).then(r => r.ok ? r.json() : null).then(p => {
     if (!p || !p.cards) return;
-    if (recheck && p.updated === S.priceUpdated) { showPriceStatus(); return; } // nothing new
+    const statsChanged = JSON.stringify(p.stores || null) !== JSON.stringify(S.storeStats);
+    S.storeStats = p.stores || null; S.priceMain = p.main || null;
+    if (statsChanged) { renderSrcLine(); if (S.srcDraft) renderSources(); }
+    if (recheck && p.updated === S.priceUpdated && !statsChanged) { showPriceStatus(); return; } // nothing new
     S.prices = p.cards; S.priceUpdated = p.updated || null;
     showPriceStatus();
     softRender();
     if (recheck) fetch("data/price-history.json" + bust).then(r => r.ok ? r.json() : null).then(h => {
       if (h) { S.priceHistory = h; softRender(); if (S.detail) renderDetail(true); }
     }).catch(() => {});
+  }).catch(() => {});
+  fetch("data/sources.json" + bust).then(r => r.ok ? r.json() : null).then(j => {
+    // just saved: GitHub Pages can serve the old list for a few minutes, so keep the saved one
+    if (!j || !Array.isArray(j.stores) || (S.srcSavedAt && Date.now() - S.srcSavedAt < 15 * 60000)) return;
+    const changed = JSON.stringify(j.stores) !== JSON.stringify(S.sources);
+    S.sources = j.stores;
+    if (changed) { renderSrcLine(); softRender(); }
   }).catch(() => {});
   if (recheck) return;
   fetch("data/promo-estimates.json" + bust).then(r => r.ok ? r.json() : null).then(j => {
@@ -522,7 +596,7 @@ function tile(c) {
       ${mp != null ? `<div class="tile-price"><span class="tri ${dir}">${dir === "down" ? "▼" : "▲"}</span>${money(mp)}</div>
         <div class="tile-change ${dir}">${sign}${money(Math.abs(ch.abs))} (${sign}${Math.abs(ch.pct).toFixed(2)}%)</div>
         <div class="tile-src ${priceInfo(c.id).cls}">${esc(priceInfo(c.id).label)}</div>`
-        : `<div class="tile-price none">Not sold at Elderwood</div>`}
+        : `<div class="tile-price none">Not sold at ${esc(storeName(mainKey()))}</div>`}
       ${qty ? `<div class="tile-qty">Qty: ${qty}</div>` : ""}
     </div>
     <button class="quick-add" data-add="${esc(c.id)}" aria-label="Add one ${esc(c.name)} to collection" title="Add to collection">${ICON.plus}</button>
@@ -751,11 +825,10 @@ function renderDetail(refresh) {
     <section>
       <div class="section-title"><h2>Price</h2>${S.priceUpdated ? `<span class="saved">Updated ${esc(S.priceUpdated.slice(0, 10))}</span>` : ""}</div>
       <div class="stores">
-        ${c.set === "PRM" ? promoRows(c, p, ramLinks, storeRow) : elderLinks.length || p.elder != null ? storeRow("Elderwood", p.elderAvail === false ? "Sold out, so RAM Channel's price is used" : "Price used on this site", p.elder, elderLinks[0] ? ELDER + elderLinks[0] : null, p.elderAvail) : `<p class="chart-note">Elderwood doesn't sell this item, so it has no price here.</p>`}
-        ${priceInfo(c.id)?.cls === "swap" ? storeRow("RAM Channel", "Price used while Elderwood is sold out", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
+        ${c.set === "PRM" ? promoRows(c, p, storeRows(c, p, storeRow), storeRow) : storeRows(c, p, storeRow)}
       </div>
     </section>
-    ${ramLinks.length ? `<section>
+    ${ramLinks.length > 1 ? `<section>
       <div class="section-title"><h2>Also listed at RAM Channel</h2></div>
       <div class="stores">${ramLinks.map(h => storeRow("RAM Channel", edLabel(h), false, RAM + h)).join("")}
       </div>
@@ -764,12 +837,24 @@ function renderDetail(refresh) {
   if (!refresh) $(".drawer [data-close]", root)?.focus();
 }
 // Promo price panel: the estimate, then every data point behind it.
-function promoRows(c, p, ramLinks, storeRow) {
+// One row per scanned store that lists this card, top store first.
+function storeRows(c, p, storeRow) {
+  const main = mainKey(), promo = c.set === "PRM";
+  const rows = storeList().filter(s => s.on !== false && isPrice(p[s.key])).map(s => {
+    const sub = promo ? "Store price, scanned nightly"
+      : p.src === s.key ? (p.mode === "fallback" ? `Price used while ${storeName(main)} is sold out` : "Price used on this site")
+      : s.key === main ? "Main store" : "Backup store";
+    return storeRow(esc(s.name), esc(sub), p[s.key], productUrl(s.key, c, p), p[s.key + "Avail"]);
+  }).join("");
+  if (promo) return rows;
+  return (isPrice(p[main]) ? "" : `<p class="chart-note">${esc(storeName(main))} doesn't sell this item, so it has no price here.</p>`) + rows;
+}
+function promoRows(c, p, rows, storeRow) {
   const pts = (S.promoPoints[c.id] || []).filter(x => isPrice(x.price));
   const kind = k => k === "ended" ? "ended listing" : k === "sold" ? "sold" : "asking price";
   const safeUrl = u => /^https:\/\//.test(u || "") ? u : null;
   return `${isPrice(p.est) ? `<div class="store" style="border-color:#8fb7ff55"><div style="min-width:0"><div class="store-name">Estimated price</div><div class="store-sub">Median of ${p.estN} price${p.estN === 1 ? "" : "s"} below</div></div><span class="money">${money(p.est)}</span><span></span></div>` : `<p class="chart-note">No price found for this promo yet.</p>`}
-    ${isPrice(p.ram) ? storeRow("RAM Channel", "Store price, updated daily", p.ram, ramLinks[0] ? RAM + ramLinks[0] : null, p.ramAvail) : ""}
+    ${rows}
     ${pts.map(x => storeRow(esc(x.src), `${esc(kind(x.kind))}${x.note ? " · " + esc(x.note) : ""}${S.promoChecked ? " · checked " + esc(S.promoChecked) : ""}`, x.price, safeUrl(x.url))).join("")}`;
 }
 // Market-price history for one card, from data/price-history.json ({id: [[date, price], ...]}).
@@ -798,9 +883,154 @@ function detailSave(patch, note = "Saved") {
   const n = $("#saved-note"); if (n) n.textContent = note;
 }
 
+/* ---------- price sources panel ---------- */
+const SRC_FILE = "data/sources.json";
+const SRC_ABOUT = "Stores the nightly price scan checks, top to bottom. The first store that is on sets the price; the stores below it are used when it is sold out. Edit with the 'Edit price sources' panel in the site's sidebar, or here. Stores must be Shopify stores; 'collection' is the part after /collections/ in the store's Neuroscape page link (leave empty to scan the whole store for products that mention Neuroscape).";
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+function renderSrcLine() {
+  const el = $("#src-line"); if (!el) return;
+  const on = storeList().filter(s => s.on !== false);
+  const link = s => `<a href="${esc(storeHome(s))}" target="_blank" rel="noopener">${esc(s.name)}</a>`;
+  el.innerHTML = !on.length ? "No price sources turned on"
+    : `Prices from ${link(on[0])}${on.length > 1 ? `; ${on.slice(1).map(link).join(", ")} when ${esc(on[0].name)} is sold out` : ""}`;
+}
+const srcBody = list => JSON.stringify({ about: SRC_ABOUT, stores: list }, null, 2) + "\n";
+const srcDirty = () => S.srcDraft && JSON.stringify(S.srcDraft) !== JSON.stringify(storeList());
+function openSources() { S.srcDraft = JSON.parse(JSON.stringify(storeList())); S.srcStatus = null; renderSources(); $("#sources-root .src-panel")?.focus(); }
+function closeSources() {
+  if (srcDirty() && !confirm("Close without saving your changes to the price sources?")) return;
+  S.srcDraft = null; $("#sources-root").innerHTML = ""; $("#edit-sources")?.focus();
+}
+function renderSources() {
+  const d = S.srcDraft; if (!d) return;
+  const firstOn = d.findIndex(s => s.on !== false);
+  const stat = s => {
+    const st = S.storeStats?.[s.key];
+    if (s.on === false) return "Off · not scanned";
+    if (!st) return "Not scanned yet · it will be after you save";
+    return st.ok ? `Last scan: ${st.cards} cards priced` : `<span class="bad">Last scan couldn't reach this store</span>`;
+  };
+  const rows = d.map((s, i) => `<li class="src-row ${s.on === false ? "off" : ""}">
+      <input type="checkbox" data-src-on="${i}" ${s.on !== false ? "checked" : ""} aria-label="Scan ${esc(s.name)}">
+      <div style="min-width:0">
+        <div class="src-name">${esc(s.name)}${i === firstOn ? '<span class="src-tag">Main</span>' : s.on !== false ? '<span class="src-tag backup">Backup</span>' : ""}</div>
+        <div class="src-sub"><a href="${esc(storeHome(s))}" target="_blank" rel="noopener">${esc(hostOf(s.url) + (s.collection ? "/collections/" + s.collection : " (whole store)"))}</a></div>
+        <div class="src-sub">${stat(s)}</div>
+      </div>
+      <div class="src-btns">
+        <button data-src-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(s.name)} up">↑</button>
+        <button data-src-move="${i}" data-dir="1" ${i === d.length - 1 ? "disabled" : ""} aria-label="Move ${esc(s.name)} down">↓</button>
+        <button data-src-del="${i}" aria-label="Remove ${esc(s.name)}">×</button>
+      </div></li>`).join("");
+  const st = S.srcStatus;
+  const keepFocus = document.activeElement?.id;
+  const vals = ["src-name", "src-url", "src-token"].reduce((o, id) => (o[id] = $("#" + id)?.value || "", o), {});
+  $("#sources-root").innerHTML = `<div class="scrim" data-src-close></div>
+  <section class="src-panel" role="dialog" aria-modal="true" aria-labelledby="src-h" tabindex="-1">
+    <div class="drawer-top"><h2 id="src-h">Price sources</h2><button class="icon-btn" data-src-close aria-label="Close">${ICON.close}</button></div>
+    <p class="src-note">Every night at 11 PM Central the scan checks these stores, top to bottom. The <b>main</b> store sets each card's price; the stores below it are used when it's sold out. Cards the main store doesn't sell get no price (promos are estimated from every store plus eBay).</p>
+    ${d.length ? `<ol class="src-list">${rows}</ol>` : `<p class="src-note">No stores yet. Add one below.</p>`}
+    <form class="src-add" id="src-add">
+      <div class="field"><label for="src-name">Store name</label><input id="src-name" maxlength="40" placeholder="My card shop" autocomplete="off"></div>
+      <div class="field"><label for="src-url">Link to its Neuroscape page</label><input id="src-url" placeholder="https://shop.com/collections/neuroscape" autocomplete="off" inputmode="url"></div>
+      <button class="btn" type="submit">${ICON.plus} Add</button>
+    </form>
+    <p class="src-note" style="font-size:12px">Works with Shopify stores (most card shops). Cards at a new store are matched by name, so check a few prices after the scan.</p>
+    <div class="src-save">
+      ${S.ghToken ? `<div class="src-note">GitHub token saved in this browser · <button class="link-btn" data-src-forget>Forget it</button></div>`
+        : `<div class="field"><label for="src-token">GitHub token (needed to save)</label><input id="src-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div>
+           <div class="src-note" style="font-size:12px">Saving changes the store list in your GitHub repo, so it needs a token. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create one</a>: Repository access → Only select repositories → <b>neuroscape-vault</b>; Permissions → <b>Contents: Read and write</b>. It's kept only in this browser.</div>`}
+      <div class="src-actions">
+        <button class="btn primary" data-src-save ${srcDirty() ? "" : "disabled"}>Save &amp; scan now</button>
+        <button class="link-btn" data-src-github>No token? Edit on GitHub instead</button>
+      </div>
+      ${st ? `<p class="src-status ${st.cls || ""}" role="status">${esc(st.msg)}</p>` : srcDirty() ? `<p class="src-status">Unsaved changes</p>` : ""}
+    </div>
+  </section>`;
+  for (const [id, v] of Object.entries(vals)) { const el = $("#" + id); if (el && v) el.value = v; }
+  if (keepFocus) $("#" + keepFocus)?.focus();
+}
+function addSource() {
+  const name = $("#src-name").value.trim(), raw = $("#src-url").value.trim();
+  const say = (msg, cls = "err") => { S.srcStatus = { msg, cls }; renderSources(); };
+  if (!raw) return say("Paste the link to the store's Neuroscape page.");
+  let u; try { u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw); } catch { return say("That link doesn't look right. Copy it from the browser's address bar."); }
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return say("That link doesn't look right. Copy it from the browser's address bar.");
+  const m = u.pathname.match(/\/collections\/([a-z0-9-]+)/i);
+  const url = "https://" + u.hostname.toLowerCase(), collection = m ? m[1].toLowerCase() : "";
+  if (S.srcDraft.some(s => s.url === url && s.collection === collection)) return say("That store is already on the list.");
+  if (S.srcDraft.length >= 10) return say("That's the most stores the scan can check (10). Remove one first.");
+  const nm = (name || hostOf(url)).slice(0, 40);
+  // Elderwood and RAM Channel keep their built-in keys (their cards are matched exactly, by product link)
+  const host = hostOf(url), builtIn = host === "elderwoodscc.com" ? "elder" : host === "ramchannel.com" ? "ram" : null;
+  const taken = k => S.srcDraft.some(s => s.key === k) || ["p", "src", "mode", "est", "estn", "elder", "ram"].includes(k);
+  let key = builtIn && !S.srcDraft.some(s => s.key === builtIn) ? builtIn : nm.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || "store", n = 2;
+  if (key !== builtIn) while (taken(key)) key = key.slice(0, 10) + n++;
+  S.srcDraft.push({ key, name: nm, url, collection, on: true });
+  $("#src-name").value = ""; $("#src-url").value = "";
+  S.srcStatus = { msg: `Added ${nm}${collection ? "" : " (no /collections/ link, so the whole store will be searched for Neuroscape products)"}. Press Save to scan it.`, cls: "good" };
+  renderSources();
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+async function saveSources() {
+  const tokIn = $("#src-token");
+  if (tokIn && tokIn.value.trim()) { S.ghToken = tokIn.value.trim(); try { localStorage.setItem("nsv-gh-token", S.ghToken); } catch {} }
+  const say = (msg, cls) => { S.srcStatus = { msg, cls }; renderSources(); };
+  if (!S.ghToken) return say("Paste a GitHub token first, or use “Edit on GitHub instead”.", "err");
+  if (!S.srcDraft.some(s => s.on !== false)) return say("Turn on at least one store.", "err");
+  say("Saving…");
+  const api = `https://api.github.com/repos/${REPO}/contents/${SRC_FILE}`;
+  const headers = { Authorization: "Bearer " + S.ghToken, Accept: "application/vnd.github+json" };
+  try {
+    const g = await fetch(api + "?ref=main&t=" + Date.now(), { headers });
+    if (g.status === 401) throw new Error("GitHub didn't accept that token. It may be mistyped or expired.");
+    const sha = g.ok ? (await g.json()).sha : undefined;
+    const r = await fetch(api, { method: "PUT", headers, body: JSON.stringify({ message: "Change price sources", content: b64(srcBody(S.srcDraft)), sha, branch: "main" }) });
+    if (r.status === 401) throw new Error("GitHub didn't accept that token. It may be mistyped or expired.");
+    if (r.status === 403 || r.status === 404) throw new Error("That token can't change this repo. It needs access to neuroscape-vault with Contents: Read and write.");
+    if (r.status === 409) throw new Error("The file changed on GitHub at the same moment. Press Save again.");
+    if (!r.ok) throw new Error(`GitHub said no (error ${r.status}). Try again in a minute.`);
+    S.sources = JSON.parse(JSON.stringify(S.srcDraft)); S.srcSavedAt = Date.now();
+    renderSrcLine(); softRender();
+    say("Saved. The scan has started; new prices show up here in about 3 minutes.", "good");
+    [3, 6, 10].forEach(m => setTimeout(() => loadPrices(true), m * 60000));
+  } catch (err) {
+    if (/token/.test(err.message)) { S.ghToken = ""; try { localStorage.removeItem("nsv-gh-token"); } catch {} }
+    say(err.message.startsWith("Failed to fetch") ? "Couldn't reach GitHub. Check your connection and try again." : err.message, "err");
+  }
+}
+async function editOnGithub() {
+  const body = srcBody(S.srcDraft);
+  let copied = false;
+  try { await navigator.clipboard.writeText(body); copied = true; } catch {}
+  window.open(`https://github.com/${REPO}/edit/main/${SRC_FILE}`, "_blank", "noopener");
+  S.srcStatus = copied
+    ? { msg: "Your list is copied. On GitHub, select everything in the file (Ctrl+A), paste (Ctrl+V), then press “Commit changes”. The scan starts on its own.", cls: "good" }
+    : { msg: "Couldn't copy automatically. On GitHub, change the file by hand, then press “Commit changes”.", cls: "err" };
+  renderSources();
+}
+function sourcesClick(e) {
+  const t = e.target;
+  if (t.closest("#edit-sources, #src-fab")) return openSources();
+  if (t.closest("[data-src-close]")) return closeSources();
+  const mv = t.closest("[data-src-move]");
+  if (mv) { const i = +mv.dataset.srcMove, j = i + +mv.dataset.dir, d = S.srcDraft; if (d[j]) { [d[i], d[j]] = [d[j], d[i]]; S.srcStatus = null; renderSources(); } return; }
+  const del = t.closest("[data-src-del]");
+  if (del) { const s = S.srcDraft[+del.dataset.srcDel]; if (confirm(`Remove ${s.name} from the price sources?`)) { S.srcDraft.splice(+del.dataset.srcDel, 1); S.srcStatus = null; renderSources(); } return; }
+  if (t.closest("[data-src-save]")) return saveSources();
+  if (t.closest("[data-src-github]")) return editOnGithub();
+  if (t.closest("[data-src-forget]")) { S.ghToken = ""; try { localStorage.removeItem("nsv-gh-token"); } catch {} S.srcStatus = { msg: "Token removed from this browser." }; renderSources(); }
+}
+document.addEventListener("change", e => {
+  const on = e.target.closest?.("[data-src-on]");
+  if (on) { S.srcDraft[+on.dataset.srcOn].on = on.checked; S.srcStatus = null; renderSources(); }
+});
+document.addEventListener("submit", e => { if (e.target.id === "src-add") { e.preventDefault(); addSource(); } });
+
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
   const t = e.target;
+  if (t.closest("#sources-root, #edit-sources, #src-fab")) return sourcesClick(e);
   const add = t.closest("[data-add]");
   if (add) { e.stopPropagation(); const id = add.dataset.add, o = S.owned[id] || { qty: 0, cond: "NM" };
     saveOwned(id, { ...o, qty: (o.qty || 0) + 1, added: o.added || today() }); toast(`Added ${S.byId[id].name}`); softRender(); return; }
@@ -822,6 +1052,7 @@ document.addEventListener("click", e => {
   if (t.closest("#wish")) { const w = !(S.owned[S.detail]?.wish); detailSave({ wish: w }); renderDetail(); softRender(); toast(w ? "Added to wishlist" : "Removed from wishlist"); return; }
 });
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.srcDraft) { closeSources(); return; }
   if (e.key === "Escape" && S.detail) closeDetail();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".tile[data-open]")) { e.preventDefault(); openDetail(e.target.dataset.open); }
 });
@@ -857,6 +1088,7 @@ fetch("catalog.json").then(r => r.json()).then(list => {
 }).catch(() => { $("#view").innerHTML = `<div class="empty"><h3>The card database didn't load</h3><p>Reload the page to try again.</p></div>`; });
 loadLocal();
 route();
+renderSrcLine();
 loadPrices();
 // Pick up new prices without a reload: hourly while open, and whenever the tab comes back into view.
 setInterval(() => loadPrices(true), 60 * 60 * 1000);

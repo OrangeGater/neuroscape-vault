@@ -8,6 +8,9 @@ on:
     - cron: "0 4 * * *"
     - cron: "0 5 * * *"
   workflow_dispatch:   # "Run workflow" button = scan now
+  push:                # saving the store list (site's "Edit price sources" panel) starts a scan
+    branches: [main]
+    paths: [data/sources.json]
 
 permissions:
   contents: write
