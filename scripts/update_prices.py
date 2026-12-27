@@ -1,7 +1,8 @@
 """Fetch Neuroscape single prices from RAM Channel and Elderwood (Shopify stores).
 
 Writes data/prices.json and appends to data/price-history.json.
-Runs daily from .github/workflows/update-prices.yml. Standard library only.
+Runs nightly at 11 PM US Central from .github/workflows/update-prices.yml. Standard library only.
+prices.json is rewritten only when a price changed.
 If a store refuses (HTTP 429 etc.), that store's previous prices are kept.
 """
 import json
@@ -188,11 +189,17 @@ def main():
 
     now = datetime.now(timezone.utc)
     PRICES.parent.mkdir(parents=True, exist_ok=True)
-    PRICES.write_text(json.dumps({
-        "updated": now.isoformat(timespec="seconds"),
-        "sources": {k: ("ok" if v else "unreachable") for k, v in ok.items()},
-        "cards": cards,
-    }, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+    if cards == old_cards:
+        print("No prices changed since the last scan.")
+    else:
+        changed = sorted(k for k in set(cards) | set(old_cards) if cards.get(k) != old_cards.get(k))
+        print(f"{len(changed)} items changed: {', '.join(changed[:40])}{' ...' if len(changed) > 40 else ''}")
+    if cards != old_cards or not PRICES.exists():  # "updated" = when a price last changed
+        PRICES.write_text(json.dumps({
+            "updated": now.isoformat(timespec="seconds"),
+            "sources": {k: ("ok" if v else "unreachable") for k, v in ok.items()},
+            "cards": cards,
+        }, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
 
     history = json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else {}
     day = now.date().isoformat()

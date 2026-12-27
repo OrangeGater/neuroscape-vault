@@ -279,7 +279,7 @@ const ICON = {
 };
 
 const S = {
-  catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null, promoPoints: {}, promoChecked: null,
+  catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null, promoPoints: {}, promoChecked: null, lastScan: null,
   route: "portfolio", q: "",
   browse: { set: "GEN", variant: "all", own: "all", rarity: "all", sort: "num", shown: PAGE },
   coll: { sort: "value", dir: -1, view: (() => { try { return localStorage.getItem("nsv-cview") || "grid"; } catch { return "grid"; } })() },
@@ -357,15 +357,42 @@ function loadLocal() {
   S.owned = lsGet(LS_KEY, {}); S.history = lsGet(LS_HIST, []);
   setSync();
 }
-// Prices are refreshed daily by the GitHub Action (scripts/update_prices.py).
-function loadPrices() {
+// The GitHub Action (scripts/update_prices.py) scans Elderwood and RAM Channel nightly at 11 PM Central and
+// commits only when a price changed. The open page re-checks for new prices hourly and on tab focus.
+const REPO = "OrangeGater/neuroscape-vault";
+function ago(iso) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+function showPriceStatus() {
+  const el = $("#price-date"); if (!el) return;
+  const parts = [];
+  if (S.lastScan) parts.push(`Stores scanned ${ago(S.lastScan)}`);
+  if (S.priceUpdated) parts.push(`last price change ${ago(S.priceUpdated)}`);
+  el.innerHTML = (parts.length ? esc(parts.join(" · ")) : "Prices: not loaded yet") +
+    ` · <a href="https://github.com/${REPO}/actions/workflows/update-prices.yml" target="_blank" rel="noopener" title="Open the price updater on GitHub; press 'Run workflow' to scan the stores now">Scan now</a>`;
+}
+function loadScanTime() {
+  fetch(`https://api.github.com/repos/${REPO}/actions/workflows/update-prices.yml/runs?status=success&per_page=1`)
+    .then(r => r.ok ? r.json() : null).then(j => {
+      const run = j && j.workflow_runs && j.workflow_runs[0];
+      if (run) { S.lastScan = run.updated_at; showPriceStatus(); }
+    }).catch(() => {});
+}
+function loadPrices(recheck) {
   const bust = "?v=" + Date.now().toString(36);
+  loadScanTime();
   fetch("data/prices.json" + bust).then(r => r.ok ? r.json() : null).then(p => {
     if (!p || !p.cards) return;
+    if (recheck && p.updated === S.priceUpdated) { showPriceStatus(); return; } // nothing new
     S.prices = p.cards; S.priceUpdated = p.updated || null;
-    $("#price-date").textContent = p.updated ? `Prices updated ${p.updated.slice(0, 10)}` : "Prices: not loaded yet";
+    showPriceStatus();
     softRender();
+    if (recheck) fetch("data/price-history.json" + bust).then(r => r.ok ? r.json() : null).then(h => {
+      if (h) { S.priceHistory = h; softRender(); if (S.detail) renderDetail(true); }
+    }).catch(() => {});
   }).catch(() => {});
+  if (recheck) return;
   fetch("data/promo-estimates.json" + bust).then(r => r.ok ? r.json() : null).then(j => {
     if (j && j.cards) { S.promoPoints = j.cards; S.promoChecked = j.checked || null; if (S.detail) renderDetail(true); }
   }).catch(() => {});
@@ -831,6 +858,10 @@ fetch("catalog.json").then(r => r.json()).then(list => {
 loadLocal();
 route();
 loadPrices();
+// Pick up new prices without a reload: hourly while open, and whenever the tab comes back into view.
+setInterval(() => loadPrices(true), 60 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadPrices(true); });
+setInterval(showPriceStatus, 60 * 1000);
 })();
 </script>
 </body>
