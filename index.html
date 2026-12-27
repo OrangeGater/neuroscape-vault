@@ -225,6 +225,23 @@ tbody tr:last-child td { border-bottom: 0; }
 .src-panel .link-btn { all: unset; cursor: pointer; color: var(--yellow); font-size: 13px; }
 .src-panel .link-btn:hover { text-decoration: underline; }
 .src-fab { display: none; }
+.src-panel:focus { outline: none; }
+/* account */
+.acct-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; max-width: 240px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px; }
+.acct-btn:hover { border-color: var(--yellow); }
+.acct-btn svg { width: 18px; height: 18px; color: var(--yellow); }
+.acct-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-av { width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font: 700 12px var(--f-display); flex: none; }
+.acct-av.big { width: 40px; height: 40px; font-size: 18px; }
+.src-panel.acct-panel { max-height: calc(100vh - 32px); left: 50%; top: 50%; bottom: auto; translate: -50% -50%; width: min(420px, calc(100% - 32px)); animation: none; }
+.acct-who { display: flex; gap: 12px; align-items: center; }
+.acct-google { width: 100%; background: #fff; color: #1f1f1f; border-color: #fff; }
+.acct-google:hover { background: #f1f1f1; }
+.acct-google svg { width: 18px; height: 18px; }
+.acct-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.acct-or::before, .acct-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.acct-form { display: grid; gap: 12px; }
+@media (max-width: 520px) { .acct-btn .acct-label { display: none; } .acct-btn { padding: 6px; } }
 @media (max-width: 520px) { .src-add { grid-template-columns: 1fr; } }
 
 /* mobile */
@@ -283,6 +300,7 @@ tbody tr:last-child td { border-bottom: 0; }
         <span class="mobile-brand"><span class="brand-mark">N</span></span>
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="q" type="search" placeholder="Search cards by name or number (e.g. Nova, 013)" autocomplete="off"></label>
+        <button class="acct-btn" id="acct-btn" aria-label="Sign in to sync across devices"><span class="acct-label">Sign in</span></button>
       </div>
     </div>
     <div class="view" id="view"></div>
@@ -299,6 +317,7 @@ tbody tr:last-child td { border-bottom: 0; }
 <button class="src-fab" id="src-fab" aria-label="Edit price sources" title="Edit price sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
 <div id="drawer-root"></div>
 <div id="sources-root"></div>
+<div id="acct-root"></div>
 <div id="toast-root"></div>
 
 <script>
@@ -318,6 +337,7 @@ const ICON = {
 
 const S = {
   catalog: [], byId: {}, owned: {}, prices: {}, history: [], priceHistory: {}, priceUpdated: null, promoPoints: {}, promoChecked: null, lastScan: null,
+  deleted: {}, user: null, cloud: { ready: false, loaded: false, busy: false, error: null, at: null }, acctOpen: false, acctMsg: null,
   sources: null, priceMain: null, storeStats: null, srcDraft: null, srcStatus: null, ghToken: (() => { try { return localStorage.getItem("nsv-gh-token") || ""; } catch { return ""; } })(),
   route: "portfolio", q: "",
   browse: { set: "GEN", variant: "all", own: "all", rarity: "all", sort: "num", shown: PAGE },
@@ -386,15 +406,20 @@ const LS_KEY = "nsv-owned-v1", LS_HIST = "nsv-history-v1";
 function lsGet(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 
+const LS_DEL = "nsv-deleted-v1"; // {cardId: time removed}, so a removal on one device syncs to the others
 let storageOk = true;
-function persist() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(S.owned)); localStorage.setItem(LS_HIST, JSON.stringify(S.history)); storageOk = true; }
-  catch { if (storageOk) toast("This browser isn't saving changes. Export a backup before closing the tab."); storageOk = false; }
+function persist(fromCloud) {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(S.owned)); localStorage.setItem(LS_HIST, JSON.stringify(S.history));
+    localStorage.setItem(LS_DEL, JSON.stringify(S.deleted)); storageOk = true;
+  } catch { if (storageOk && !S.user) toast("This browser isn't saving changes. Export a backup before closing the tab."); storageOk = false; }
+  if (!fromCloud) cloudPush();
   setSync();
 }
 function saveOwned(id, data) {
   const clean = { ...data, updated: Date.now() };
-  if (isEmpty(clean)) delete S.owned[id]; else S.owned[id] = clean;
+  if (isEmpty(clean)) { if (S.owned[id]) S.deleted[id] = clean.updated; delete S.owned[id]; }
+  else { S.owned[id] = clean; delete S.deleted[id]; }
   persist();
   scheduleHistory();
   renderCounts();
@@ -413,13 +438,147 @@ function scheduleHistory() {
 }
 function setSync() {
   const n = Object.keys(S.owned).length;
-  $("#sync-dot").className = "sync-dot " + (storageOk ? "ok" : "warn");
-  $("#sync-text").textContent = storageOk ? (n ? "Saved in this browser" : "Ready: saves in this browser") : "Not saving: export a backup";
+  let cls = storageOk ? "ok" : "warn";
+  let text = storageOk ? (n ? "Saved in this browser" : "Ready: saves in this browser") : "Not saving: export a backup";
+  if (S.user) {
+    cls = S.cloud.error ? "warn" : S.cloud.busy ? "" : "ok";
+    text = S.cloud.error ? "Sync problem: " + S.cloud.error : S.cloud.busy ? "Syncing…" : "Synced to your account";
+  }
+  $("#sync-dot").className = "sync-dot " + cls;
+  $("#sync-text").textContent = text;
+  renderAcctBtn();
 }
 
 function loadLocal() {
-  S.owned = lsGet(LS_KEY, {}); S.history = lsGet(LS_HIST, []);
+  S.owned = lsGet(LS_KEY, {}); S.history = lsGet(LS_HIST, []); S.deleted = lsGet(LS_DEL, {});
   setSync();
+}
+
+/* ---------- account sync (cloud.js: Firebase sign-in + one Firestore document per account) ---------- */
+// Every change is saved in this browser first, then copied to the account. When the account changes on
+// another device, the two are merged card by card: whichever device changed a card most recently wins.
+const stable = v => Array.isArray(v) ? "[" + v.map(stable).join(",") + "]"
+  : v && typeof v === "object" ? "{" + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}"
+  : JSON.stringify(v ?? null);
+const localState = () => ({ owned: S.owned, deleted: S.deleted, history: S.history });
+let pushTimer, lastSent = null;
+function cloudPush(now) {
+  if (!S.user || !S.cloud.loaded || !window.NSVCloud?.ready) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    const str = stable(localState());
+    if (str === lastSent) return;
+    lastSent = str; S.cloud.busy = true; setSync();
+    window.NSVCloud.save(str).then(() => { S.cloud.busy = false; S.cloud.error = null; S.cloud.at = Date.now(); setSync(); if (S.acctOpen) renderAcct(); })
+      .catch(err => { lastSent = null; S.cloud.busy = false; S.cloud.error = window.NSVCloud.errorText(err); setSync(); });
+  }, now ? 0 : 1200);
+}
+function mergeState(remote) {
+  const owned = { ...S.owned }, deleted = { ...S.deleted };
+  const t = id => Math.max(owned[id]?.updated || 0, deleted[id] || 0);
+  for (const [id, o] of Object.entries(remote.owned || {})) {
+    if (o && typeof o === "object" && (o.updated || 0) > t(id)) { owned[id] = o; delete deleted[id]; }
+  }
+  for (const [id, when] of Object.entries(remote.deleted || {})) {
+    if (typeof when === "number" && when > t(id)) { delete owned[id]; deleted[id] = when; }
+  }
+  const days = new Map((Array.isArray(remote.history) ? remote.history : []).filter(p => Array.isArray(p) && /^\d{4}-\d\d-\d\d$/.test(p[0])).map(p => [p[0], p]));
+  S.history.forEach(p => days.set(p[0], p)); // this device's own snapshots win for the same day
+  const history = [...days.values()].sort((a, b) => a[0].localeCompare(b[0])).slice(-730);
+  return { owned, deleted, history };
+}
+window.addEventListener("nsv-cloud", e => { S.cloud.ready = !!e.detail.ready; S.cloud.broken = !!e.detail.broken; renderAcctBtn(); if (S.acctOpen) renderAcct(); });
+window.addEventListener("nsv-user", e => {
+  const u = e.detail;
+  S.user = u; S.cloud.loaded = false; S.cloud.error = null; lastSent = null;
+  if (u) { S.cloud.busy = true; try { localStorage.setItem("nsv-uid", u.uid); } catch {} }
+  else S.cloud.busy = false;
+  setSync(); if (S.acctOpen) renderAcct();
+});
+window.addEventListener("nsv-remote", e => {
+  if (!S.user) return;
+  const { exists, state } = e.detail;
+  let remote = null;
+  if (exists && state) { try { remote = JSON.parse(state); } catch { remote = null; } }
+  const first = !S.cloud.loaded;
+  S.cloud.loaded = true; S.cloud.busy = false; S.cloud.error = null; S.cloud.at = Date.now();
+  if (remote) {
+    if (state === lastSent) { setSync(); return; } // echo of our own save
+    const before = stable(localState());
+    const m = mergeState(remote);
+    const after = stable(m);
+    if (after !== before) {
+      S.owned = m.owned; S.deleted = m.deleted; S.history = m.history;
+      persist(true); render(); renderCounts(); if (S.detail) renderDetail(true);
+      if (!first) toast("Updated from your other device");
+    }
+    if (after !== stable(remote)) { lastSent = null; cloudPush(true); } else lastSent = after;
+  } else cloudPush(true); // new account: upload this device's collection
+  if (first) {
+    const n = Object.values(S.owned).filter(o => o.qty > 0).length;
+    toast(n ? `Signed in · ${n} cards synced` : "Signed in · your collection will sync across devices");
+  }
+  setSync(); if (S.acctOpen) renderAcct();
+});
+
+/* account button + panel */
+function renderAcctBtn() {
+  const b = $("#acct-btn"); if (!b) return;
+  const u = S.user, label = u ? (u.name || u.email || "Account") : "Sign in";
+  b.innerHTML = u ? `<span class="acct-av">${esc((u.name || u.email || "?").trim().charAt(0).toUpperCase())}</span><span class="acct-label">${esc(label)}</span>`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="acct-label">Sign in</span>`;
+  b.setAttribute("aria-label", u ? `Account: ${label}` : "Sign in to sync across devices");
+}
+function openAcct() { S.acctOpen = true; S.acctMsg = null; renderAcct(); ($("#acct-email") || $("#acct-root .acct-panel"))?.focus(); }
+function closeAcct() { S.acctOpen = false; $("#acct-root").innerHTML = ""; $("#acct-btn")?.focus(); }
+function renderAcct() {
+  if (!S.acctOpen) return;
+  const C = window.NSVCloud, u = S.user, m = S.acctMsg;
+  const keep = { email: $("#acct-email")?.value || "", pw: $("#acct-pw")?.value || "" }, focus = document.activeElement?.id;
+  let body;
+  if (!C) body = `<p class="src-note">Loading…</p>`;
+  else if (!C.ready) body = `<p class="src-note">${S.cloud.broken ? "The sign-in service didn't load. Check your connection and reload the page." : "Sign-in isn't set up on this site yet, so your collection is saved in this browser only. (Setup: README → Accounts.)"}</p>`;
+  else if (u) {
+    const n = Object.values(S.owned).filter(o => o.qty > 0).length;
+    body = `<div class="acct-who"><span class="acct-av big">${esc((u.name || u.email || "?").trim().charAt(0).toUpperCase())}</span><div style="min-width:0"><div class="store-name">${esc(u.name || u.email)}</div>${u.name && u.email ? `<div class="src-sub">${esc(u.email)}</div>` : ""}</div></div>
+      <p class="src-note">Your collection (${n} cards), wishlist and portfolio history sync to this account. Sign in with the same account on your phone or another computer to see them there.</p>
+      <p class="src-note">${S.cloud.error ? `<span style="color:var(--down)">${esc(S.cloud.error)}</span>` : S.cloud.busy ? "Syncing…" : `<span style="color:var(--up)">Synced</span>${S.cloud.at ? " · " + esc(ago(new Date(S.cloud.at).toISOString())) : ""}`}</p>
+      <div class="src-actions"><button class="btn" data-acct="signout">Sign out</button></div>
+      <p class="src-note" style="font-size:12px">Signing out keeps a copy of your collection in this browser.</p>`;
+  } else body = `<p class="src-note">Sign in to keep your collection on all your devices. The cards already saved in this browser are added to your account.</p>
+      <button class="btn acct-google" data-acct="google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.1 14.7 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-1.7H12z"/></svg>Continue with Google</button>
+      <div class="acct-or"><span>or use email</span></div>
+      <form class="acct-form" id="acct-form">
+        <div class="field"><label for="acct-email">Email</label><input id="acct-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="acct-pw">Password</label><input id="acct-pw" type="password" autocomplete="current-password" minlength="6"></div>
+        <div class="src-actions"><button class="btn primary" type="submit" data-acct="signin">Sign in</button><button class="btn" type="submit" data-acct="signup">Create account</button>
+          <button class="link-btn" type="button" data-acct="reset">Forgot password?</button></div>
+      </form>`;
+  $("#acct-root").innerHTML = `<div class="scrim" data-acct-close></div>
+  <section class="src-panel acct-panel" role="dialog" aria-modal="true" aria-labelledby="acct-h" tabindex="-1">
+    <div class="drawer-top"><h2 id="acct-h">${u ? "Your account" : "Sign in"}</h2><button class="icon-btn" data-acct-close aria-label="Close">${ICON.close}</button></div>
+    ${body}
+    ${m ? `<p class="src-status ${m.cls || ""}" role="status">${esc(m.msg)}</p>` : ""}
+  </section>`;
+  if ($("#acct-email")) { $("#acct-email").value = keep.email; $("#acct-pw").value = keep.pw; }
+  if (focus) $("#" + focus)?.focus();
+}
+async function acctAction(kind) {
+  const C = window.NSVCloud; if (!C?.ready) return;
+  const say = (msg, cls) => { S.acctMsg = msg ? { msg, cls } : null; renderAcct(); };
+  const email = ($("#acct-email")?.value || "").trim(), pw = $("#acct-pw")?.value || "";
+  try {
+    if (kind === "google") { say("Opening Google…"); await C.google(); say(null); }
+    else if (kind === "signin" || kind === "signup") {
+      if (!email) return say("Type your email address.", "err");
+      if (pw.length < 6) return say(kind === "signup" ? "Pick a password with at least 6 characters." : "Type your password.", "err");
+      say(kind === "signup" ? "Creating your account…" : "Signing in…");
+      await (kind === "signup" ? C.signUp(email, pw) : C.signIn(email, pw)); say(null);
+    } else if (kind === "reset") {
+      if (!email) return say("Type your email address above, then press “Forgot password?” again.", "err");
+      await C.reset(email); say(`If there's an account for ${email}, a reset link is on its way. Check your inbox.`, "good");
+    } else if (kind === "signout") { clearTimeout(pushTimer); await C.signOut(); say("Signed out. Your collection is still saved in this browser.", "good"); }
+  } catch (err) { say(C.errorText(err), "err"); }
 }
 // The GitHub Action (scripts/update_prices.py) scans Elderwood and RAM Channel nightly at 11 PM Central and
 // commits only when a price changed. The open page re-checks for new prices hourly and on tab focus.
@@ -495,8 +654,8 @@ function importBackup(file) {
       for (const [id, o] of Object.entries(j.owned)) {
         if (!S.byId[id] || typeof o !== "object") continue;
         S.owned[id] = { qty: Math.max(0, parseInt(o.qty) || 0), wish: !!o.wish, cond: CONDITIONS.includes(o.cond) ? o.cond : "NM",
-          paid: toNum(o.paid), myValue: toNum(o.myValue), notes: String(o.notes || "").slice(0, 500), added: o.added || null, updated: o.updated || Date.now() };
-        if (isEmpty(S.owned[id])) delete S.owned[id]; else n++;
+          paid: toNum(o.paid), myValue: toNum(o.myValue), notes: String(o.notes || "").slice(0, 500), added: o.added || null, updated: Date.now() };
+        if (isEmpty(S.owned[id])) delete S.owned[id]; else { n++; delete S.deleted[id]; }
       }
       if (Array.isArray(j.history)) {
         const map = new Map(S.history.map(p => [p[0], p]));
@@ -1025,12 +1184,22 @@ document.addEventListener("change", e => {
   const on = e.target.closest?.("[data-src-on]");
   if (on) { S.srcDraft[+on.dataset.srcOn].on = on.checked; S.srcStatus = null; renderSources(); }
 });
-document.addEventListener("submit", e => { if (e.target.id === "src-add") { e.preventDefault(); addSource(); } });
+document.addEventListener("submit", e => {
+  if (e.target.id === "src-add") { e.preventDefault(); addSource(); }
+  if (e.target.id === "acct-form") { e.preventDefault(); acctAction(e.submitter?.dataset.acct || "signin"); }
+});
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
   const t = e.target;
   if (t.closest("#sources-root, #edit-sources, #src-fab")) return sourcesClick(e);
+  if (t.closest("#acct-btn")) return openAcct();
+  if (t.closest("#acct-root")) {
+    if (t.closest("[data-acct-close]")) return closeAcct();
+    const a = t.closest("button[data-acct]");
+    if (a) { e.preventDefault(); acctAction(a.dataset.acct); }
+    return;
+  }
   const add = t.closest("[data-add]");
   if (add) { e.stopPropagation(); const id = add.dataset.add, o = S.owned[id] || { qty: 0, cond: "NM" };
     saveOwned(id, { ...o, qty: (o.qty || 0) + 1, added: o.added || today() }); toast(`Added ${S.byId[id].name}`); softRender(); return; }
@@ -1052,6 +1221,7 @@ document.addEventListener("click", e => {
   if (t.closest("#wish")) { const w = !(S.owned[S.detail]?.wish); detailSave({ wish: w }); renderDetail(); softRender(); toast(w ? "Added to wishlist" : "Removed from wishlist"); return; }
 });
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.acctOpen) { closeAcct(); return; }
   if (e.key === "Escape" && S.srcDraft) { closeSources(); return; }
   if (e.key === "Escape" && S.detail) closeDetail();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".tile[data-open]")) { e.preventDefault(); openDetail(e.target.dataset.open); }
@@ -1096,5 +1266,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(showPriceStatus, 60 * 1000);
 })();
 </script>
+<script src="firebase-config.js"></script>
+<script type="module" src="cloud.js"></script>
 </body>
 </html>
