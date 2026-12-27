@@ -1,19 +1,26 @@
 {
-  "about": "Stores the nightly price scan checks, top to bottom. The first store that is on sets the price; the stores below it are used when it is sold out. Edit with the 'Edit price sources' panel in the site's sidebar, or here. Stores must be Shopify stores; 'collection' is the part after /collections/ in the store's Neuroscape page link (leave empty to scan the whole store for products that mention Neuroscape).",
-  "stores": [
-    {
-      "key": "elder",
-      "name": "Elderwood",
-      "url": "https://elderwoodscc.com",
-      "collection": "neuroscape",
-      "on": true
-    },
-    {
-      "key": "ram",
-      "name": "RAM Channel",
-      "url": "https://www.ramchannel.com",
-      "collection": "neuroscape-singles",
-      "on": true
-    }
-  ]
+    "about":  "Stores the nightly price scan checks, top to bottom. The first store that is on sets the price; the stores below it are used when it is sold out. Edit with the \u0027Edit price sources\u0027 panel in the site\u0027s sidebar, or here. Stores must be Shopify stores; \u0027collection\u0027 is the part after /collections/ in the store\u0027s Neuroscape page link (leave empty to scan the whole store for products that mention Neuroscape).",
+    "stores":  [
+                   {
+                       "key":  "elder",
+                       "name":  "Elderwood",
+                       "url":  "https://elderwoodscc.com",
+                       "collection":  "neuroscape",
+                       "on":  true
+                   },
+                   {
+                       "key":  "ram",
+                       "name":  "RAM Channel",
+                       "url":  "https://www.ramchannel.com",
+                       "collection":  "neuroscape-singles",
+                       "on":  true
+                   },
+                   {
+                       "key":  "bardscards",
+                       "name":  "Bards \u0026 Cards",
+                       "url":  "https://singles.bardsandcards.com",
+                       "collection":  "",
+                       "on":  true
+                   }
+               ]
 }
